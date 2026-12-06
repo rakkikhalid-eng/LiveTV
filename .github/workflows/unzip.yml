@@ -5,7 +5,7 @@ on:
     inputs:
       zip_file:
         description: "اسم ملف الـ zip"
-        default: "source.zip"
+        default: "projecttt.zip"
       delete_zip:
         description: "احذف الـ zip بعد الفك"
         type: boolean
@@ -20,28 +20,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.PAT_TOKEN }}
+          token: ${{ secrets.PAT_TOKEN || github.token }}
 
       - name: Extract zip into root
         env:
           ZIP: ${{ inputs.zip_file }}
         run: |
+          if [ ! -f "$ZIP" ]; then
+            ZIP="$(ls *.zip 2>/dev/null | head -1)"
+          fi
+          [ -n "$ZIP" ] || { echo "لا يوجد ملف zip في الجذر"; ls -la; exit 1; }
+          echo "ZIP_USED=$ZIP" >> "$GITHUB_ENV"
+          echo "Extracting: $ZIP"
+
           mkdir /tmp/x
           unzip -q -o "$ZIP" -d /tmp/x
           cd /tmp/x
-          # إذا كان الـ zip يحتوي مجلدا واحدا فقط، ندخل إليه
           if [ "$(ls -A | wc -l)" -eq 1 ] && [ -d "$(ls -A | head -1)" ]; then
             cd "$(ls -A | head -1)"
           fi
-          # حماية هذا الـ workflow من الاستبدال
           rm -f .github/workflows/unzip.yml
           cp -a . "$GITHUB_WORKSPACE/"
 
       - name: Delete zip
         if: ${{ inputs.delete_zip }}
-        env:
-          ZIP: ${{ inputs.zip_file }}
-        run: git rm -f "$ZIP"
+        run: git rm -f "$ZIP_USED"
 
       - name: Commit and push
         run: |
