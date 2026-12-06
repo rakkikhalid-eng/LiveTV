@@ -1,0 +1,91 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="AlJazeera.qa" tvg-name="الجزيرة (Al Jazeera Arabic)" tvg-logo="https://upload.wikimedia.org/wikipedia/ar/thumb/7/71/Aljazeera.svg/240px-Aljazeera.svg.png" group-title="News",الجزيرة (Al Jazeera Arabic)
+https://live-hls-web-aja.getaj.net/AJA/index.m3u8
+#EXTINF:-1 tvg-id="AlJazeeraMubasher.qa" tvg-name="الجزيرة الآن (Al Jazeera Now)" tvg-logo="https://upload.wikimedia.org/wikipedia/ar/thumb/7/71/Aljazeera.svg/240px-Aljazeera.svg.png" group-title="News",الجزيرة الآن (Al Jazeera Now)
+https://live-hls-web-ajm.getaj.net/AJM/index.m3u8
+#EXTINF:-1 tvg-id="AlArabiya.ae" tvg-name="العربية (Al Arabiya)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Al-Arabiya_new_logo.svg/250px-Al-Arabiya_new_logo.svg.png" group-title="News",العربية (Al Arabiya)
+https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="AlHadath.ae" tvg-name="الحدث (Al Hadath)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Al_Hadath_TV_logo_2023.svg/250px-Al_Hadath_TV_logo_2023.svg.png" group-title="News",الحدث (Al Hadath)
+https://av.alarabiya.net/alarabiapublish/alhadath.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="SkyNewsArabia.ae" tvg-name="سكاي نيوز عربية (Sky News Arabia)" tvg-logo="https://upload.wikimedia.org/wikipedia/en/thumb/f/fd/Sky_News_Arabia_2022_logo.svg/320px-Sky_News_Arabia_2022_logo.svg.png" group-title="News",سكاي نيوز عربية (Sky News Arabia)
+https://stream.skynewsarabia.com/ott/ott.m3u8
+#EXTINF:-1 tvg-id="France24Arabic.fr" tvg-name="فرانس 24 (France 24 Arabic)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/France_24_logo_%282013%29.svg/250px-France_24_logo_%282013%29.svg.png" group-title="News",فرانس 24 (France 24 Arabic)
+https://live.france24.com/hls/live/2037222/F24_AR_HI_HLS/master.m3u8
+#EXTINF:-1 tvg-id="BBCNewsArabic.uk" tvg-name="بي بي سي عربي (BBC News Arabic)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/BBC_News_2022_%28Alt%29.svg/250px-BBC_News_2022_%28Alt%29.svg.png" group-title="News",بي بي سي عربي (BBC News Arabic)
+https://vs-hls-pushb-ww.live.cf.md.bbci.co.uk/x=4/i=urn:bbc:pips:service:bbc_arabic_tv/mobile_wifi_main_sd_abr_v2.m3u8
+#EXTINF:-1 tvg-id="AsharqNews.ae" tvg-name="الشرق للأخبار (Asharq News)" tvg-logo="https://upload.wikimedia.org/wikipedia/en/thumb/1/12/Asharq_News_Logo.svg/250px-Asharq_News_Logo.svg.png" group-title="News",الشرق للأخبار (Asharq News)
+https://live-news.asharq.com/asharq.m3u8
+#EXTINF:-1 tvg-id="AlArabyTV.qa" tvg-name="التلفزيون العربي (Al Araby TV)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Alaraby_TV_logo.svg/250px-Alaraby_TV_logo.svg.png" group-title="News",التلفزيون العربي (Al Araby TV)
+https://live.kwikmotion.com/alaraby1live/alaraby_abr/playlist.m3u8
+#EXTINF:-1 tvg-id="AlGhadTV.eg" tvg-name="قناة الغد (Al Ghad TV)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/AlGhad_TV.svg/250px-AlGhad_TV.svg.png" group-title="News",قناة الغد (Al Ghad TV)
+https://eazyvwqssi.erbvr.com/alghadtv/alghadtv.m3u8
+#EXTINF:-1 tvg-id="AlMayadeen.lb" tvg-name="الميادين (Al Mayadeen)" tvg-logo="https://upload.wikimedia.org/wikipedia/ar/thumb/3/39/%D9%82%D9%86%D8%A7%D8%A9_%D8%A7%D9%84%D9%85%D9%8A%D8%A7%D8%AF%D9%8A%D9%86.svg/250px-%D9%82%D9%86%D8%A7%D8%A9_%D8%A7%D9%84%D9%85%D9%8A%D8%A7%D8%AF%D9%8A%D9%86.svg.png" group-title="News",الميادين (Al Mayadeen)
+https://mdnlv.cdn.octivid.com/almayadeen/smil:almayadeen.stream.smil/chunklist.m3u8
+#EXTINF:-1 tvg-id="AlAoula.ma" tvg-name="الأولى (Al Aoula)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/e/e4/%D8%B4%D8%B9%D8%A7%D8%B1_%D9%82%D9%86%D8%A7%D8%A9_%D8%A7%D9%84%D8%A3%D9%88%D9%84%D9%89_Al_Aoula_Tv_Logo.png" group-title="SNRT Maroc",الأولى (Al Aoula)
+https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="AlAoulaLaayoune.ma" tvg-name="العيون (Laayoune TV)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Laayoune_Tv.png?width=320" group-title="SNRT Maroc",العيون (Laayoune TV)
+https://cdn.live.easybroadcast.io/abr_corp/73_laayoune_pgagr52/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="AlMaghribia.ma" tvg-name="المغربية (Al Maghribia)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/e/e3/Almaghribiax2.png" group-title="SNRT Maroc",المغربية (Al Maghribia)
+https://cdn.live.easybroadcast.io/abr_corp/73_almaghribia_83tz85q/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="Arryadia.ma" tvg-name="الرياضية (Arryadia)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/0/03/Logo%2Barryadia%2Bmorocco.png" group-title="SNRT Maroc",الرياضية (Arryadia)
+https://cdn.live.easybroadcast.io/abr_corp/73_arryadia_k2tgcj0/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="TamazightTV.ma" tvg-name="تمازيغت (Tamazight)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Tamazight-tv-chaine.png?width=320" group-title="SNRT Maroc",تمازيغت (Tamazight)
+https://cdn.live.easybroadcast.io/abr_corp/73_tamazight_tccybxt/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="Athaqafia.ma" tvg-name="الثقافية (Athaqafia)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_tv_med_arrabia_nouveau.png?width=320" group-title="SNRT Maroc",الثقافية (Athaqafia)
+https://cdn.live.easybroadcast.io/abr_corp/73_arrabia_hthcj4p/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="Assadissa.ma" tvg-name="السادسة (Assadissa)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/7/7e/Assadissa.png" group-title="SNRT Maroc",السادسة (Assadissa)
+https://cdn.live.easybroadcast.io/abr_corp/73_assadissa_7b7u5n1/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="2M.ma" tvg-name="دوزيم 2M (2M TV)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/2M_TV_logo.png?width=320" group-title="SNRT Maroc",دوزيم 2M (2M TV)
+https://cdn-globecast.akamaized.net/live/eds/2m_monde/hls_video_ts_tuhawxpiemz257adfc/2m_monde.m3u8
+#EXTINF:-1 tvg-id="Medi1TV.ma" tvg-name="ميدي 1 تيفي (Medi1 TV)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Medi_1_TV_logo.png?width=320" group-title="SNRT Maroc",ميدي 1 تيفي (Medi1 TV)
+https://cdn.live.easybroadcast.io/abr_corp/83_medi1tv-arabic_g90v4ec/playlist.m3u8
+#EXTINF:-1 tvg-id="France24French.fr" tvg-name="فرانس 24 (فرنسية) (France 24 Français)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/France_24_logo_%282013%29.svg/250px-France_24_logo_%282013%29.svg.png" group-title="France TNT",فرانس 24 (فرنسية) (France 24 Français)
+https://live.france24.com/hls/live/2037179/F24_FR_HI_HLS/master.m3u8
+#EXTINF:-1 tvg-id="Arte.fr" tvg-name="آرتي (ARTE الفرنسية) (ARTE Français)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Arte_Logo_2017.svg?width=320" group-title="France TNT",آرتي (ARTE الفرنسية) (ARTE Français)
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/arte_fr/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="TV5MondeFBS.fr" tvg-name="TV5 موند (فرنسا بلجيكا سويسرا) (TV5Monde FBS)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_TV5_Monde_-_2021.svg?width=320" group-title="France TNT",TV5 موند (فرنسا بلجيكا سويسرا) (TV5Monde FBS)
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/tv5_monde_fbs/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="TV5MondeInfo.fr" tvg-name="TV5 موند إخبارية (TV5Monde Info)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/TV5Monde_Logo.svg?width=320" group-title="France TNT",TV5 موند إخبارية (TV5Monde Info)
+https://ott.tv5monde.com/Content/HLS/Live/channel(info)/variant.m3u8
+#EXTINF:-1 tvg-id="FranceInfo.fr" tvg-name="فرانس أنفو (franceinfo:) (franceinfo:)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Franceinfo.svg?width=320" group-title="France TNT",فرانس أنفو (franceinfo:) (franceinfo:)
+https://simulcast-p.ftven.fr/simulcast/France_Info/hls_monde_frinfo/index.m3u8
+#EXTINF:-1 tvg-id="BFMTV.fr" tvg-name="بي إف إم تيفي (BFMTV) (BFMTV)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_BFMTV_2019.svg?width=320" group-title="France TNT",بي إف إم تيفي (BFMTV) (BFMTV)
+https://ncdn-live-bfm.pfd.sfr.net/shls/LIVE$BFM_TV/index.m3u8
+#EXTINF:-1 tvg-id="CNews.fr" tvg-name="سي نيوز (CNEWS) (CNEWS)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/CNews_logo.svg?width=320" group-title="France TNT",سي نيوز (CNEWS) (CNEWS)
+https://hls-m010.live-lv3.canalplus-cdn.net/live/disk/cnews-clair-hd/ios-v3-hd-clair/cnews-clair-hd.m3u8
+#EXTINF:-1 tvg-id="EuronewsFrench.fr" tvg-name="يورونيوز (فرنسية) (Euronews Français)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Euronews._2016_alternative_logo.png?width=320" group-title="France TNT",يورونيوز (فرنسية) (Euronews Français)
+https://euronews.alteox.app/hls/fr_stream.m3u8
+#EXTINF:-1 tvg-id="BFMBusiness.fr" tvg-name="بي إف إم بزنس (BFM Business) (BFM Business)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_BFM_Business_2020.svg?width=320" group-title="France TNT",بي إف إم بزنس (BFM Business) (BFM Business)
+https://ncdn-live-bfm.pfd.sfr.net/shls/LIVE$BFM_BUSINESS/index.m3u8
+#EXTINF:-1 tvg-id="LEquipe.fr" tvg-name="ليكيب الرياضية (L'Équipe) (L'Équipe)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo-lequipe.svg?width=320" group-title="France TNT",ليكيب الرياضية (L'Équipe) (L'Équipe)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/lequipe/lequipe-dm.m3u8
+#EXTINF:-1 tvg-id="France2.fr" tvg-name="فرانس 2 (France 2) (France 2)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/France_2_2018.svg?width=320" group-title="France TNT",فرانس 2 (France 2) (France 2)
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/france_2/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="France3.fr" tvg-name="فرانس 3 (France 3) (France 3)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/France_3_2018.svg?width=320" group-title="France TNT",فرانس 3 (France 3) (France 3)
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/france_3/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="France5.fr" tvg-name="فرانس 5 (France 5) (France 5)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/France_5_2018.svg?width=320" group-title="France TNT",فرانس 5 (France 5) (France 5)
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/france_5/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="TF1.fr" tvg-name="تي إف 1 (TF1) (TF1)" tvg-logo="https://fr.wikipedia.org/wiki/Special:FilePath/Logo_TF1_2013.svg?width=320" group-title="France TNT",تي إف 1 (TF1) (TF1)
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/tf1/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="M6.fr" tvg-name="إم 6 (M6) (M6)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_M6_(2020).svg?width=320" group-title="France TNT",إم 6 (M6) (M6)
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/m6_fr/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="France4.fr" tvg-name="فرانس 4 (France 4) (France 4)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/France_4_2018.svg?width=320" group-title="France TNT",فرانس 4 (France 4) (France 4)
+https://r.eu.cdn-redge.media/livehls/oeu/mt/live/france_4/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="W9.fr" tvg-name="دبليو 9 (W9) (W9)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/W9_2018.svg?width=320" group-title="France TNT",دبليو 9 (W9) (W9)
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/w9_fr/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="TMC.fr" tvg-name="تي إم سي (TMC) (TMC)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/TMC_logo_2016.svg?width=320" group-title="France TNT",تي إم سي (TMC) (TMC)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/tf1plus/tmc.m3u8
+#EXTINF:-1 tvg-id="TFX.fr" tvg-name="تي إف إكس (TFX) (TFX)" tvg-logo="https://fr.wikipedia.org/wiki/Special:FilePath/TFX_logo.svg?width=320" group-title="France TNT",تي إف إكس (TFX) (TFX)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/tf1plus/tfx.m3u8
+#EXTINF:-1 tvg-id="LCI.fr" tvg-name="إل سي آي (LCI) (LCI)" tvg-logo="https://fr.wikipedia.org/wiki/Special:FilePath/LCI_-_Logo_(Ao%C3%BBt_2017).svg?width=320" group-title="France TNT",إل سي آي (LCI) (LCI)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/tf1plus/lci.m3u8
+#EXTINF:-1 tvg-id="Gulli.fr" tvg-name="غولي (Gulli) (Gulli)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_Gulli_2023.svg?width=320" group-title="France TNT",غولي (Gulli) (Gulli)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/m6plus/gulli.m3u8
+#EXTINF:-1 tvg-id="6ter.fr" tvg-name="6 تير (6ter) (6ter)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_6ter_2016.svg?width=320" group-title="France TNT",6 تير (6ter) (6ter)
+https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/6ter_fr/live.livx/playlist.m3u8
+#EXTINF:-1 tvg-id="RMCStory.fr" tvg-name="آر إم سي ستوري (RMC Story) (RMC Story)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/RMC_Story_logo_2018.svg?width=320" group-title="France TNT",آر إم سي ستوري (RMC Story) (RMC Story)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/rmc/rmcstory.m3u8
+#EXTINF:-1 tvg-id="RMCDecouverte.fr" tvg-name="آر إم سي ديكوفيرت (RMC Découverte) (RMC Découverte)" tvg-logo="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_RMC_D%C3%A9couverte_2017.svg?width=320" group-title="France TNT",آر إم سي ديكوفيرت (RMC Découverte) (RMC Découverte)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/rmc/rmcdecouverte.m3u8
+#EXTINF:-1 tvg-id="CStar.fr" tvg-name="سي ستار (CStar) (CStar)" tvg-logo="https://fr.wikipedia.org/wiki/Special:FilePath/Logo_CStar_2016.svg?width=320" group-title="France TNT",سي ستار (CStar) (CStar)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/cstar-dm.m3u8

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mubasher TV</string>
+    <string name="app_tagline">Actualités en direct</string>
+    <string name="live_badge">EN DIRECT</string>
+    <string name="status_buffering">Chargement du flux en direct…</string>
+    <string name="status_reconnecting">Flux interrompu, reconnexion (%1$d/%2$d)…</string>
+    <string name="status_error_title">Lecture impossible</string>
+    <string name="status_error_subtitle">Le flux est peut-être indisponible. Réessayez ou changez de chaîne.</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_next_channel">Chaîne suivante</string>
+    <string name="cd_channel_logo">Logo de %1$s</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mubasher TV</string>
+    <string name="app_tagline">Live News Broadcast</string>
+    <string name="live_badge">LIVE</string>
+    <string name="status_buffering">Loading live stream…</string>
+    <string name="status_reconnecting">Stream interrupted, reconnecting (%1$d/%2$d)…</string>
+    <string name="status_error_title">Unable to play channel</string>
+    <string name="status_error_subtitle">The stream may be temporarily unavailable. Retry or switch channels.</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_next_channel">Next Channel</string>
+    <string name="cd_channel_logo">%1$s logo</string>
+</resources>

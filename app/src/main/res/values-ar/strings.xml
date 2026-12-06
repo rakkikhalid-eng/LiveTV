@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mubasher TV</string>
+    <string name="app_tagline">البث الإخباري المباشر</string>
+    <string name="live_badge">مباشر</string>
+    <string name="status_buffering">جاري تحميل البث المباشر…</string>
+    <string name="status_reconnecting">انقطع البث، جاري إعادة الاتصال (%1$d/%2$d)…</string>
+    <string name="status_error_title">تعذر تشغيل القناة</string>
+    <string name="status_error_subtitle">قد يكون البث متوقفاً مؤقتاً. أعد المحاولة أو انتقل لقناة أخرى.</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_next_channel">القناة التالية</string>
+    <string name="cd_channel_logo">شعار قناة %1$s</string>
+</resources>
