@@ -113,9 +113,10 @@ class MainActivity : ComponentActivity() {
           return true
         }
 
-        // Let modal overlays, dialogs, EPG, Settings, Exit Confirmation, and Debug Console handle D-Pad/Back natively
+        // Let modal overlays, dialogs, EPG, Settings, Exit Confirmation, Startup Update, and Debug Console handle D-Pad/Back natively
         if (state.isExitConfirmVisible ||
           state.isDebugLogVisible ||
+          state.isStartupUpdateDialogVisible ||
           state.activeDialog != OsdDialog.NONE ||
           state.isSettingsVisible ||
           state.isEpgScreenVisible
@@ -239,6 +240,7 @@ class MainActivity : ComponentActivity() {
             !state.isSettingsVisible &&
             !state.isDebugLogVisible &&
             !state.isExitConfirmVisible &&
+            !state.isStartupUpdateDialogVisible &&
             state.activeDialog == OsdDialog.NONE
 
         val remotePrefs = state.remotePreferences

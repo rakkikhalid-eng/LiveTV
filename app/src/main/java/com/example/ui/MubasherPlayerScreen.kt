@@ -88,6 +88,7 @@ import com.example.ui.components.PlayerDialogsOverlay
 import com.example.ui.components.RecordingPlayerOverlay
 import com.example.ui.components.SettingsScreenOverlay
 import com.example.ui.components.SettingsTab
+import com.example.ui.components.StartupUpdateDialog
 import com.example.ui.theme.BroadcastAmber
 import com.example.ui.theme.BroadcastBackground
 import com.example.ui.theme.BroadcastBorder
@@ -195,6 +196,7 @@ fun MubasherPlayerScreen(
               !state.isSettingsVisible &&
               !state.isDebugLogVisible &&
               !state.isExitConfirmVisible &&
+              !state.isStartupUpdateDialogVisible &&
               state.activeDialog == OsdDialog.NONE &&
               state.playbackStatus !is PlaybackStatus.Error
           )
@@ -546,6 +548,31 @@ fun MubasherPlayerScreen(
         onDismiss = { viewModel.dismissExitConfirmation() },
       )
 
+      // 9b. Startup New Update Available Dialog
+      StartupUpdateDialog(
+        visible =
+          state.isStartupUpdateDialogVisible &&
+            !state.isSettingsVisible &&
+            !state.isEpgScreenVisible &&
+            !state.isExitConfirmVisible,
+        updateState = state.appUpdateState,
+        onStartUpdate = { info -> viewModel.downloadAndInstallUpdate(info) },
+        onRetryInstallPendingApk = { viewModel.retryInstallPendingApk() },
+        onUninstallCurrentApp = { viewModel.uninstallCurrentAppForUpdate() },
+        onOpenUpdateUrl = { url ->
+          runCatching {
+            val intent =
+              Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              }
+            context.startActivity(intent)
+          }.onFailure { err ->
+            AppLogger.logError("openUpdateUrl", err)
+          }
+        },
+        onIgnore = { viewModel.dismissStartupUpdateDialog() },
+      )
+
       // 10. Toggleable Debug Log Console
       DebugLogOverlay(
         visible = state.isDebugLogVisible,
@@ -619,6 +646,7 @@ private fun PlaybackStatusLayer(
           !state.isSettingsVisible &&
           !state.isDebugLogVisible &&
           !state.isExitConfirmVisible &&
+          !state.isStartupUpdateDialogVisible &&
           state.activeDialog == OsdDialog.NONE
 
       if (showErrorCard) {
@@ -632,6 +660,7 @@ private fun PlaybackStatusLayer(
           state.isSettingsVisible,
           state.isDebugLogVisible,
           state.isExitConfirmVisible,
+          state.isStartupUpdateDialogVisible,
           state.activeDialog,
         ) {
           delay(24L)

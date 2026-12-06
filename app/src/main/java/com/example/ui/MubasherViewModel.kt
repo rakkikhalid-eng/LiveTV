@@ -153,6 +153,7 @@ data class MubasherUiState(
   val logoCacheSizeBytes: Long = 0L,
   val isCachingLogos: Boolean = false,
   val appUpdateState: AppUpdateState = AppUpdateState.Idle,
+  val isStartupUpdateDialogVisible: Boolean = false,
   val focusRequestTarget: OsdFocusTarget = OsdFocusTarget.NONE,
   val focusRequestId: Int = 0,
 ) {
@@ -194,6 +195,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
   private val generatedEpgCache = mutableMapOf<String, ChannelEpg>()
   private val triggeredDailyKeys = mutableSetOf<String>()
   private var pendingApkFilePath: String? = null
+  private var startupUpdateDismissedThisSession: Boolean = false
 
   val playerManager =
     MubasherPlayerManager(
@@ -2049,6 +2051,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
         isBottomBarVisible = false,
         isEpgScreenVisible = false,
         selectedEpgProgram = null,
+        isStartupUpdateDialogVisible = false,
         activeDialog = OsdDialog.NONE,
         focusRequestTarget = OsdFocusTarget.SETTINGS_SCREEN,
         focusRequestId = it.focusRequestId + 1,
@@ -2082,6 +2085,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
     when {
       state.isExitConfirmVisible -> dismissExitConfirmation()
       state.isDebugLogVisible -> hideDebugLog()
+      state.isStartupUpdateDialogVisible -> dismissStartupUpdateDialog()
       state.activeDialog != OsdDialog.NONE -> closeDialog()
       state.editingSettingsChannel != null -> dismissEditingSettingsChannel()
       state.isSettingsVisible -> closeSettingsScreen()
@@ -2308,6 +2312,11 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
     _uiState.update { it.copy(isDebugLogVisible = false) }
   }
 
+  fun dismissStartupUpdateDialog() {
+    startupUpdateDismissedThisSession = true
+    _uiState.update { it.copy(isStartupUpdateDialogVisible = false) }
+  }
+
   fun checkForUpdates(silent: Boolean = false) {
     viewModelScope.launch {
       if (!silent) {
@@ -2320,11 +2329,20 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
         )
       result
         .onSuccess { info ->
-          _uiState.update {
-            it.copy(
+          _uiState.update { st ->
+            val shouldShowStartupDialog =
+              info.hasUpdate &&
+                silent &&
+                !startupUpdateDismissedThisSession &&
+                !st.isSettingsVisible &&
+                !st.isEpgScreenVisible &&
+                !st.isExitConfirmVisible
+            st.copy(
               appUpdateState =
                 if (info.hasUpdate) AppUpdateState.Available(info)
                 else AppUpdateState.UpToDate(BuildConfig.VERSION_NAME, info.noReleasesPublished),
+              isStartupUpdateDialogVisible =
+                st.isStartupUpdateDialogVisible || shouldShowStartupDialog,
             )
           }
           if (info.hasUpdate) {

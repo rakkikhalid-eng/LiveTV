@@ -284,6 +284,13 @@ interface AppStrings {
   val sidebarTimeshiftProgramsTitle: String
   val sidebarTimeshiftEmpty: String
   val sidebarTimeshiftOpenDesc: (String) -> String
+  val startupUpdateTitle: String
+  val startupUpdateVersionBadge: (String, String) -> String
+  val startupUpdateFeaturesLabel: String
+  val startupUpdateFallbackFeatures: String
+  val startupUpdateAlwaysInSettingsHint: String
+  val startupUpdateNowButton: String
+  val startupUpdateIgnoreButton: String
 }
 
 object AppStringsProvider {
@@ -595,6 +602,15 @@ private object EnglishStrings : AppStrings {
   override val sidebarTimeshiftProgramsTitle = "Timeshift Programs"
   override val sidebarTimeshiftEmpty = "No programs in the timeshift buffer yet."
   override val sidebarTimeshiftOpenDesc: (String) -> String = { name -> "Timeshift programs for $name" }
+  override val startupUpdateTitle = "New App Update Available"
+  override val startupUpdateVersionBadge: (String, String) -> String = { cur, latest -> "v$cur → v$latest" }
+  override val startupUpdateFeaturesLabel = "What's new in this update:"
+  override val startupUpdateFallbackFeatures =
+    "Performance improvements, EPG enhancements, bug fixes, and smoother TV remote navigation."
+  override val startupUpdateAlwaysInSettingsHint =
+    "Note: If you ignore this now, the update always remains available inside the app via Settings → Diagnostics."
+  override val startupUpdateNowButton = "Update App"
+  override val startupUpdateIgnoreButton = "Ignore"
 }
 
 private object ArabicStrings : AppStrings {
@@ -894,6 +910,15 @@ private object ArabicStrings : AppStrings {
   override val sidebarTimeshiftProgramsTitle = "برامج التايم شيفت المتاحة"
   override val sidebarTimeshiftEmpty = "لا توجد برامج سابقة ضمن مدة التايم شيفت حالياً."
   override val sidebarTimeshiftOpenDesc: (String) -> String = { name -> "برامج التايم شيفت لقناة $name" }
+  override val startupUpdateTitle = "تحديث جديد متاح لتطبيق Mubasher TV"
+  override val startupUpdateVersionBadge: (String, String) -> String = { cur, latest -> "v$cur ← v$latest" }
+  override val startupUpdateFeaturesLabel = "ميزات التحديث الجديد:"
+  override val startupUpdateFallbackFeatures =
+    "تحسينات في الأداء ودليل البرامج وإصلاحات للأخطاء مع تحكم أفضل بأزرار الريموت."
+  override val startupUpdateAlwaysInSettingsHint =
+    "ملاحظة: إذا اخترت التجاهل الآن، سيبقى التحديث متاحاً دائماً داخل التطبيق عبر الإعدادات ← التشخيص."
+  override val startupUpdateNowButton = "تحديث التطبيق"
+  override val startupUpdateIgnoreButton = "تجاهل"
 }
 
 private object FrenchStrings : AppStrings {
@@ -1193,4 +1218,13 @@ private object FrenchStrings : AppStrings {
   override val sidebarTimeshiftProgramsTitle = "Programmes en Timeshift"
   override val sidebarTimeshiftEmpty = "Aucun programme dans le buffer Timeshift pour le moment."
   override val sidebarTimeshiftOpenDesc: (String) -> String = { name -> "Programmes Timeshift de $name" }
+  override val startupUpdateTitle = "Nouvelle mise à jour disponible"
+  override val startupUpdateVersionBadge: (String, String) -> String = { cur, latest -> "v$cur → v$latest" }
+  override val startupUpdateFeaturesLabel = "Nouveautés de cette mise à jour :"
+  override val startupUpdateFallbackFeatures =
+    "Améliorations de performance, guide des programmes enrichi, correctifs et navigation télécommande optimisée."
+  override val startupUpdateAlwaysInSettingsHint =
+    "Remarque : si vous ignorez maintenant, la mise à jour reste toujours disponible dans Paramètres → Diagnostics."
+  override val startupUpdateNowButton = "Mettre à jour"
+  override val startupUpdateIgnoreButton = "Ignorer"
 }

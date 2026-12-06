@@ -163,6 +163,7 @@ fun SettingsScreenOverlay(
   }
   val firstTabFocusRequester = remember { FocusRequester() }
   val networkTabFocusRequester = remember { FocusRequester() }
+  val diagnosticsTabFocusRequester = remember { FocusRequester() }
 
   LaunchedEffect(visible, state.settingsInitialTab) {
     delay(16L)
@@ -448,6 +449,7 @@ fun SettingsScreenOverlay(
                 label = strings.settingsTabDiagnostics,
                 iconPainter = painterResource(R.drawable.ic_bug_report),
                 selected = activeTab == SettingsTab.DIAGNOSTICS,
+                focusRequester = diagnosticsTabFocusRequester,
                 onClick = { activeTab = SettingsTab.DIAGNOSTICS },
                 testTag = "settings_tab_diagnostics",
               )
@@ -490,6 +492,7 @@ fun SettingsScreenOverlay(
               onRetryInstallPendingApk = onRetryInstallPendingApk,
               onUninstallCurrentApp = onUninstallCurrentApp,
               onOpenUpdateUrl = onOpenUpdateUrl,
+              onNavigateDiagnosticsSidebar = { runCatching { diagnosticsTabFocusRequester.requestFocus() } },
               modifier = Modifier.weight(0.72f).fillMaxHeight(),
             )
           }
@@ -549,6 +552,7 @@ private fun SettingsContentContainer(
   onRetryInstallPendingApk: () -> Unit,
   onUninstallCurrentApp: () -> Unit,
   onOpenUpdateUrl: (String) -> Unit,
+  onNavigateDiagnosticsSidebar: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
   @OptIn(ExperimentalFoundationApi::class)
@@ -639,6 +643,7 @@ private fun SettingsContentContainer(
             onRetryInstallPendingApk = onRetryInstallPendingApk,
             onUninstallCurrentApp = onUninstallCurrentApp,
             onOpenUpdateUrl = onOpenUpdateUrl,
+            onNavigateToSidebar = onNavigateDiagnosticsSidebar,
           )
         }
       }
@@ -1739,6 +1744,7 @@ private fun DiagnosticsSettingsSection(
   onRetryInstallPendingApk: () -> Unit,
   onUninstallCurrentApp: () -> Unit,
   onOpenUpdateUrl: (String) -> Unit,
+  onNavigateToSidebar: (() -> Unit)? = null,
 ) {
   val strings = LocalAppStrings.current
 
@@ -1755,7 +1761,7 @@ private fun DiagnosticsSettingsSection(
   )
 
   Row(
-    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
+    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     SettingsTvActionButton(
@@ -1784,6 +1790,7 @@ private fun DiagnosticsSettingsSection(
     onRetryInstallPendingApk = onRetryInstallPendingApk,
     onUninstallCurrentApp = onUninstallCurrentApp,
     onOpenUpdateUrl = onOpenUpdateUrl,
+    onNavigateToSidebar = onNavigateToSidebar,
   )
 }
 

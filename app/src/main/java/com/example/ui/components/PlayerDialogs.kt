@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -23,9 +24,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,11 +49,17 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
@@ -59,13 +69,20 @@ import com.example.model.MediaTrackOption
 import com.example.model.StreamTelemetry
 import com.example.model.VideoQualityOption
 import com.example.ui.OsdDialog
+import com.example.ui.theme.BroadcastAmber
 import com.example.ui.theme.BroadcastBorder
 import com.example.ui.theme.BroadcastCardFocused
+import com.example.ui.theme.BroadcastCrimson
 import com.example.ui.theme.BroadcastEmerald
 import com.example.ui.theme.BroadcastLiveDot
+import com.example.ui.theme.BroadcastOrange
+import com.example.ui.theme.BroadcastSurface
 import com.example.ui.theme.BroadcastSurfaceElevated
 import com.example.ui.theme.BroadcastTextPrimary
 import com.example.ui.theme.BroadcastTextSecondary
+import com.example.util.AppUpdateChecker
+import com.example.util.AppUpdateInfo
+import com.example.util.AppUpdateState
 import kotlinx.coroutines.delay
 
 @Composable
@@ -403,6 +420,455 @@ fun ExitConfirmDialog(
           }
         }
       }
+    }
+  }
+}
+
+@Composable
+fun StartupUpdateDialog(
+  visible: Boolean,
+  updateState: AppUpdateState,
+  onStartUpdate: (AppUpdateInfo) -> Unit,
+  onRetryInstallPendingApk: () -> Unit,
+  onUninstallCurrentApp: () -> Unit,
+  onOpenUpdateUrl: (String) -> Unit,
+  onIgnore: () -> Unit,
+) {
+  if (!visible) return
+
+  val updateInfo: AppUpdateInfo? =
+    when (updateState) {
+      is AppUpdateState.Available -> updateState.info
+      is AppUpdateState.Downloading -> updateState.info
+      is AppUpdateState.ReadyToInstall -> updateState.info
+      else -> null
+    }
+  if (updateInfo == null && updateState !is AppUpdateState.Error) return
+
+  val strings = LocalAppStrings.current
+  val primaryRequester = remember { FocusRequester() }
+  val secondaryRequester = remember { FocusRequester() }
+  val ignoreRequester = remember { FocusRequester() }
+  val closeRequester = remember { FocusRequester() }
+
+  val hasPrimaryAction =
+    updateState is AppUpdateState.Available ||
+      updateState is AppUpdateState.ReadyToInstall ||
+      (updateState is AppUpdateState.Error && updateState.isSignatureMismatch)
+  val hasSecondaryAction = updateState is AppUpdateState.Error
+
+  LaunchedEffect(visible, updateState::class) {
+    delay(24L)
+    runCatching {
+      when {
+        hasPrimaryAction -> primaryRequester.requestFocus()
+        hasSecondaryAction -> secondaryRequester.requestFocus()
+        else -> ignoreRequester.requestFocus()
+      }
+    }
+  }
+
+  val actionRowRequesters =
+    buildList {
+      if (hasPrimaryAction) add(primaryRequester)
+      if (hasSecondaryAction) add(secondaryRequester)
+      add(ignoreRequester)
+    }
+
+  fun moveInActionRow(current: FocusRequester, step: Int) {
+    val idx = actionRowRequesters.indexOf(current)
+    if (idx < 0 || actionRowRequesters.size <= 1) return
+    val nextIdx = (idx + step + actionRowRequesters.size) % actionRowRequesters.size
+    runCatching { actionRowRequesters[nextIdx].requestFocus() }
+  }
+
+  Box(
+    modifier =
+      Modifier
+        .fillMaxSize()
+        .background(Color.Black.copy(alpha = 0.72f))
+        .clickable(
+          interactionSource = remember { MutableInteractionSource() },
+          indication = null,
+          onClick = onIgnore,
+        )
+        .padding(20.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .widthIn(max = 490.dp)
+          .heightIn(max = 520.dp)
+          .clip(RoundedCornerShape(18.dp))
+          .background(Color(0xF70E1014))
+          .border(1.5.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+          .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = {},
+          )
+          .padding(18.dp)
+          .testTag("startup_update_dialog"),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      // Header row with title, version badge, and close button
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier.weight(1f),
+        ) {
+          Box(
+            modifier =
+              Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(BroadcastEmerald.copy(alpha = 0.16f))
+                .border(1.dp, BroadcastEmerald.copy(alpha = 0.65f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Refresh,
+              contentDescription = null,
+              tint = BroadcastEmerald,
+              modifier = Modifier.size(20.dp),
+            )
+          }
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = strings.startupUpdateTitle,
+              style = MaterialTheme.typography.titleMedium,
+              color = Color.White,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            if (updateInfo != null) {
+              Text(
+                text = strings.startupUpdateVersionBadge(BuildConfig.VERSION_NAME, updateInfo.latestVersion),
+                style = MaterialTheme.typography.labelMedium,
+                color = BroadcastOrange,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+          }
+        }
+
+        var closeFocused by remember { mutableStateOf(false) }
+        Surface(
+          onClick = onIgnore,
+          shape = RoundedCornerShape(10.dp),
+          color = if (closeFocused) Color.White else BroadcastSurfaceElevated,
+          border = BorderStroke(1.5.dp, if (closeFocused) Color.White else BroadcastBorder),
+          modifier =
+            Modifier
+              .minimumInteractiveComponentSize()
+              .size(44.dp)
+              .focusRequester(closeRequester)
+              .onFocusChanged { closeFocused = it.isFocused }
+              .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                  when (event.key) {
+                    Key.DirectionDown,
+                    Key.DirectionLeft,
+                    Key.DirectionRight -> {
+                      runCatching {
+                        (actionRowRequesters.firstOrNull() ?: ignoreRequester).requestFocus()
+                      }
+                      true
+                    }
+                    else -> false
+                  }
+                } else {
+                  false
+                }
+              }
+              .testTag("startup_update_close_button"),
+        ) {
+          Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(
+              imageVector = Icons.Rounded.Close,
+              contentDescription = strings.actionClose,
+              tint = if (closeFocused) Color(0xFF090A0D) else BroadcastTextPrimary,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+        }
+      }
+
+      HorizontalDivider(color = BroadcastBorder)
+
+      // Release features summary
+      if (updateInfo != null) {
+        Text(
+          text = strings.startupUpdateFeaturesLabel,
+          style = MaterialTheme.typography.labelLarge,
+          color = BroadcastTextPrimary,
+          fontWeight = FontWeight.SemiBold,
+        )
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .heightIn(min = 68.dp, max = 148.dp)
+              .clip(RoundedCornerShape(12.dp))
+              .background(BroadcastSurface)
+              .border(1.dp, BroadcastBorder, RoundedCornerShape(12.dp))
+              .padding(12.dp)
+              .verticalScroll(rememberScrollState()),
+        ) {
+          Text(
+            text = updateInfo.releaseNotes.trim().ifBlank { strings.startupUpdateFallbackFeatures },
+            style = MaterialTheme.typography.bodySmall,
+            color = BroadcastTextPrimary,
+            modifier = Modifier.testTag("startup_update_release_notes"),
+          )
+        }
+      }
+
+      // Download progress / ReadyToInstall / Error status
+      when (updateState) {
+        is AppUpdateState.Downloading -> {
+          Text(
+            text =
+              strings.updateDownloadingProgress(
+                updateState.progressPercent,
+                updateState.downloadedMb,
+                updateState.totalMb,
+              ),
+            style = MaterialTheme.typography.bodySmall,
+            color = BroadcastEmerald,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.testTag("startup_update_downloading_text"),
+          )
+          if (updateState.progressPercent > 0) {
+            LinearProgressIndicator(
+              progress = { (updateState.progressPercent / 100f).coerceIn(0f, 1f) },
+              modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+              color = BroadcastEmerald,
+              trackColor = BroadcastBorder,
+            )
+          } else {
+            LinearProgressIndicator(
+              modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+              color = BroadcastEmerald,
+              trackColor = BroadcastBorder,
+            )
+          }
+        }
+        is AppUpdateState.ReadyToInstall -> {
+          Text(
+            text =
+              if (updateState.needsInstallPermission) strings.updateAllowUnknownSourcesButton
+              else strings.updateInstallFailedHint,
+            style = MaterialTheme.typography.labelMedium,
+            color = BroadcastAmber,
+          )
+        }
+        is AppUpdateState.Error -> {
+          Text(
+            text =
+              if (updateState.isSignatureMismatch) strings.updateSignatureMismatchHint
+              else updateState.message.ifBlank { strings.updateCheckFailed },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (updateState.isSignatureMismatch) BroadcastAmber else BroadcastCrimson,
+          )
+        }
+        else -> Unit
+      }
+
+      // Persistent availability note when user ignores
+      Text(
+        text = strings.startupUpdateAlwaysInSettingsHint,
+        style = MaterialTheme.typography.labelSmall,
+        color = BroadcastTextSecondary,
+        modifier = Modifier.testTag("startup_update_ignore_hint"),
+      )
+
+      Spacer(modifier = Modifier.height(2.dp))
+
+      // Action buttons row (Update App / Install / Uninstall + Ignore)
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        when (updateState) {
+          is AppUpdateState.Available -> {
+            StartupUpdateDialogButton(
+              label = strings.startupUpdateNowButton,
+              onClick = {
+                if (updateState.info.isDirectApk) {
+                  onStartUpdate(updateState.info)
+                } else {
+                  onOpenUpdateUrl(updateState.info.downloadUrl)
+                }
+              },
+              isPrimary = true,
+              focusRequester = primaryRequester,
+              onMoveLeft = { moveInActionRow(primaryRequester, -1) },
+              onMoveRight = { moveInActionRow(primaryRequester, +1) },
+              onMoveUp = { runCatching { closeRequester.requestFocus() } },
+              modifier = Modifier.weight(1.25f).testTag("startup_update_now_button"),
+            )
+          }
+          is AppUpdateState.ReadyToInstall -> {
+            StartupUpdateDialogButton(
+              label =
+                if (updateState.needsInstallPermission) strings.updateAllowUnknownSourcesButton
+                else strings.updateInstallNowButton,
+              onClick = onRetryInstallPendingApk,
+              isPrimary = true,
+              focusRequester = primaryRequester,
+              onMoveLeft = { moveInActionRow(primaryRequester, -1) },
+              onMoveRight = { moveInActionRow(primaryRequester, +1) },
+              onMoveUp = { runCatching { closeRequester.requestFocus() } },
+              modifier = Modifier.weight(1.25f).testTag("startup_update_install_button"),
+            )
+          }
+          is AppUpdateState.Error -> {
+            if (updateState.isSignatureMismatch) {
+              StartupUpdateDialogButton(
+                label = strings.updateUninstallOldButton,
+                onClick = onUninstallCurrentApp,
+                isPrimary = false,
+                iconVector = Icons.Rounded.Delete,
+                isAmber = true,
+                focusRequester = primaryRequester,
+                onMoveLeft = { moveInActionRow(primaryRequester, -1) },
+                onMoveRight = { moveInActionRow(primaryRequester, +1) },
+                onMoveUp = { runCatching { closeRequester.requestFocus() } },
+                modifier = Modifier.weight(1.2f).testTag("startup_update_uninstall_button"),
+              )
+            }
+            StartupUpdateDialogButton(
+              label = strings.updateDownloadButton,
+              onClick = { onOpenUpdateUrl(AppUpdateChecker.GITHUB_RELEASES_PAGE_URL) },
+              isPrimary = !updateState.isSignatureMismatch,
+              focusRequester = secondaryRequester,
+              onMoveLeft = { moveInActionRow(secondaryRequester, -1) },
+              onMoveRight = { moveInActionRow(secondaryRequester, +1) },
+              onMoveUp = { runCatching { closeRequester.requestFocus() } },
+              modifier = Modifier.weight(1f).testTag("startup_update_releases_button"),
+            )
+          }
+          is AppUpdateState.Downloading -> Unit
+          else -> Unit
+        }
+
+        StartupUpdateDialogButton(
+          label = strings.startupUpdateIgnoreButton,
+          onClick = onIgnore,
+          isPrimary = false,
+          focusRequester = ignoreRequester,
+          onMoveLeft = { moveInActionRow(ignoreRequester, -1) },
+          onMoveRight = { moveInActionRow(ignoreRequester, +1) },
+          onMoveUp = { runCatching { closeRequester.requestFocus() } },
+          modifier = Modifier.weight(1f).testTag("startup_update_ignore_button"),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun StartupUpdateDialogButton(
+  label: String,
+  onClick: () -> Unit,
+  isPrimary: Boolean,
+  focusRequester: FocusRequester,
+  onMoveLeft: () -> Unit,
+  onMoveRight: () -> Unit,
+  onMoveUp: () -> Unit,
+  modifier: Modifier = Modifier,
+  isAmber: Boolean = false,
+  iconVector: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+  var isFocused by remember { mutableStateOf(false) }
+  val containerColor =
+    when {
+      isFocused && isPrimary -> BroadcastEmerald
+      isFocused && isAmber -> BroadcastAmber
+      isFocused -> Color.White
+      isPrimary -> Color(0xFF102A22)
+      isAmber -> Color(0xFF2A1F0D)
+      else -> BroadcastSurfaceElevated
+    }
+  val borderColor =
+    when {
+      isFocused -> Color.White
+      isPrimary -> BroadcastEmerald
+      isAmber -> BroadcastAmber
+      else -> BroadcastBorder
+    }
+  val contentColor =
+    when {
+      isFocused && !isPrimary && !isAmber -> Color(0xFF090A0D)
+      isFocused && (isPrimary || isAmber) -> Color(0xFF090A0D)
+      else -> Color.White
+    }
+
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(12.dp),
+    color = containerColor,
+    border = BorderStroke(if (isFocused) 2.dp else 1.5.dp, borderColor),
+    modifier =
+      modifier
+        .minimumInteractiveComponentSize()
+        .height(48.dp)
+        .focusRequester(focusRequester)
+        .onFocusChanged { isFocused = it.isFocused }
+        .onPreviewKeyEvent { event ->
+          if (event.type == KeyEventType.KeyDown) {
+            when (event.key) {
+              Key.DirectionLeft -> {
+                onMoveLeft()
+                true
+              }
+              Key.DirectionRight -> {
+                onMoveRight()
+                true
+              }
+              Key.DirectionUp -> {
+                onMoveUp()
+                true
+              }
+              Key.DirectionDown -> true
+              else -> false
+            }
+          } else {
+            false
+          }
+        },
+  ) {
+    Row(
+      modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
+      if (iconVector != null) {
+        Icon(
+          imageVector = iconVector,
+          contentDescription = null,
+          tint = contentColor,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.size(6.dp))
+      }
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = contentColor,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }

@@ -2131,4 +2131,80 @@ class ExampleUnitTest {
     // Upcoming future trigger stays exact
     assertEquals(now + 120_000L, DvrAlarmScheduler.computeAlarmTriggerTimeMs(now + 120_000L, now))
   }
+
+  @Test
+  fun twoMEpgFallbackAndLiveEnrichmentProvideTitlesAndBriefDescriptions() {
+    val nowGmt = 1_768_482_000_000L
+
+    // Fallback structured schedule for 2M must include real titles AND brief non-duplicate descriptions in all 3 languages
+    for (lang in listOf(AppLanguage.ARABIC, AppLanguage.FRENCH, AppLanguage.ENGLISH)) {
+      val emptyCacheDir = File(System.getProperty("java.io.tmpdir"), "epg_test_empty_${lang.name}")
+      val map = MoroccanEpgProvider.loadCachedMoroccanEpg(emptyCacheDir, lang, nowGmt)
+      val twoM = map["2M.ma"]
+      assertNotNull(twoM)
+      assertTrue(twoM!!.upcoming.size >= 10)
+      twoM.upcoming.forEach { prog ->
+        assertTrue("Expected valid title for ${prog.title}", prog.title.isNotBlank())
+        assertTrue("Expected brief description for ${prog.title}", prog.description.isNotBlank())
+        assertFalse(
+          "Description for '${prog.title}' must not just repeat the title",
+          prog.description.equals(prog.title, ignoreCase = true),
+        )
+      }
+    }
+
+    // Live Figaro scrape without descriptions should be enriched with brief descriptions rather than duplicating titles
+    val sparseDescHtml =
+      """
+      <section>
+        <div class="program-card">
+          <span class="time">13:45</span>
+          <h3 class="program-title">الأخبار العربية</h3>
+          <span class="genre">Information</span>
+        </div>
+        <div class="program-card">
+          <span class="time">21:00</span>
+          <h3 class="program-title">Info Soir</h3>
+          <span class="genre">Information</span>
+        </div>
+        <div class="program-card">
+          <span class="time">21:45</span>
+          <h3 class="program-title">المسائية</h3>
+          <span class="genre">Information</span>
+        </div>
+      </section>
+      """.trimIndent()
+    val enriched = MoroccanEpgProvider.parseLeFigaro2mHtml(sparseDescHtml, "2M.ma", nowGmt, AppLanguage.ARABIC)
+    assertNotNull(enriched)
+    enriched!!.upcoming.forEach { prog ->
+      assertTrue(prog.description.isNotBlank())
+      assertFalse(prog.description.equals(prog.title, ignoreCase = true))
+    }
+
+    // Generic/titleless HTML must be rejected by LeFigaro/Télérama 2M parser so structured 2M schedule is used instead
+    val titlelessHtml =
+      """
+      <section>
+        <div class="program-card"><span class="time">13:45</span><h3 class="program-title">2M</h3></div>
+        <div class="program-card"><span class="time">21:00</span><h3 class="program-title">21:00</h3></div>
+      </section>
+      """.trimIndent()
+    assertNull(MoroccanEpgProvider.parseLeFigaro2mHtml(titlelessHtml, "2M.ma", nowGmt, AppLanguage.ARABIC))
+  }
+
+  @Test
+  fun startupUpdateStringsExistInAllLanguagesAndStateDefaultsHidden() {
+    val defaultState = MubasherUiState()
+    assertFalse(defaultState.isStartupUpdateDialogVisible)
+
+    for (lang in listOf(AppLanguage.ARABIC, AppLanguage.FRENCH, AppLanguage.ENGLISH)) {
+      val s = AppStringsProvider.forLanguage(lang)
+      assertTrue(s.startupUpdateTitle.isNotBlank())
+      assertTrue(s.startupUpdateNowButton.isNotBlank())
+      assertTrue(s.startupUpdateIgnoreButton.isNotBlank())
+      assertTrue(s.startupUpdateAlwaysInSettingsHint.isNotBlank())
+      assertTrue(s.startupUpdateFallbackFeatures.isNotBlank())
+      assertTrue(s.startupUpdateVersionBadge("1.9", "2.0").contains("2.0"))
+    }
+  }
 }

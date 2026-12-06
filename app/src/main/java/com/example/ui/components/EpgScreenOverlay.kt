@@ -64,7 +64,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -138,6 +140,7 @@ fun EpgScreenOverlay(
   val channelListState = rememberLazyListState()
   val activeChannelFocusRequester = remember { FocusRequester() }
   val watchButtonFocusRequester = remember { FocusRequester() }
+  var wasDetailsOpen by remember { mutableStateOf(false) }
 
   LaunchedEffect(channels.size) {
     if (channels.isNotEmpty()) {
@@ -146,6 +149,16 @@ fun EpgScreenOverlay(
       channelListState.scrollToItem(safeIdx)
       delay(16L)
       runCatching { activeChannelFocusRequester.requestFocus() }
+    }
+  }
+
+  LaunchedEffect(selectedProgram) {
+    if (selectedProgram != null) {
+      wasDetailsOpen = true
+    } else if (wasDetailsOpen) {
+      wasDetailsOpen = false
+      delay(24L)
+      runCatching { watchButtonFocusRequester.requestFocus() }
     }
   }
 
@@ -172,7 +185,10 @@ fun EpgScreenOverlay(
     val isCompact = maxWidth < 700.dp
 
     Column(
-      modifier = Modifier.fillMaxSize(),
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .focusProperties { canFocus = selectedProgram == null },
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       // Top EPG Header: Selected Channel + Timezone Toggle (Morocco / GMT) + Close
@@ -937,11 +953,42 @@ private fun EpgProgramDetailsDialog(
 ) {
   val strings = LocalAppStrings.current
   val language = LocalAppLanguage.current
+  val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val closeRequester = remember { FocusRequester() }
+  val timeshiftRequester = remember { FocusRequester() }
   val watchRequester = remember { FocusRequester() }
+  val recordRequester = remember { FocusRequester() }
+  val dailyRequester = remember { FocusRequester() }
+  val deleteRequester = remember { FocusRequester() }
 
-  LaunchedEffect(program.startMillis, program.title) {
+  LaunchedEffect(program.startMillis, program.title, canPlayTimeshift) {
     delay(24L)
-    runCatching { watchRequester.requestFocus() }
+    runCatching {
+      if (canPlayTimeshift) timeshiftRequester.requestFocus()
+      else watchRequester.requestFocus()
+    }
+  }
+
+  val allDialogRequesters =
+    buildList {
+      add(closeRequester)
+      if (canPlayTimeshift) add(timeshiftRequester)
+      add(watchRequester)
+      add(recordRequester)
+      add(dailyRequester)
+      if (matchedRecording != null) add(deleteRequester)
+    }
+
+  fun requestDialogFocus(target: FocusRequester) {
+    runCatching { target.requestFocus() }
+  }
+
+  fun stepDialogCycle(current: FocusRequester, forward: Boolean) {
+    val idx = allDialogRequesters.indexOf(current)
+    if (idx < 0 || allDialogRequesters.isEmpty()) return
+    val step = if (forward) 1 else -1
+    val nextIdx = (idx + step + allDialogRequesters.size) % allDialogRequesters.size
+    requestDialogFocus(allDialogRequesters[nextIdx])
   }
 
   val tzLabel =
@@ -1012,15 +1059,49 @@ private fun EpgProgramDetailsDialog(
             )
           }
         }
+        var closeFocused by remember { mutableStateOf(false) }
         Surface(
           onClick = onDismiss,
           shape = RoundedCornerShape(10.dp),
-          color = BroadcastSurfaceElevated,
-          border = BorderStroke(1.dp, BroadcastBorder),
-          modifier = Modifier.minimumInteractiveComponentSize().size(44.dp).testTag("epg_details_close_button"),
+          color = if (closeFocused) Color.White else BroadcastSurfaceElevated,
+          border = BorderStroke(1.5.dp, if (closeFocused) Color.White else BroadcastBorder),
+          modifier =
+            Modifier
+              .minimumInteractiveComponentSize()
+              .size(44.dp)
+              .focusRequester(closeRequester)
+              .onFocusChanged { closeFocused = it.isFocused }
+              .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                  when (event.key) {
+                    Key.DirectionDown -> {
+                      requestDialogFocus(if (canPlayTimeshift) timeshiftRequester else watchRequester)
+                      true
+                    }
+                    Key.DirectionLeft -> {
+                      stepDialogCycle(closeRequester, forward = !isRtl)
+                      true
+                    }
+                    Key.DirectionRight -> {
+                      stepDialogCycle(closeRequester, forward = isRtl)
+                      true
+                    }
+                    Key.DirectionUp -> true
+                    else -> false
+                  }
+                } else {
+                  false
+                }
+              }
+              .testTag("epg_details_close_button"),
         ) {
           Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Icon(Icons.Rounded.Close, contentDescription = strings.actionClose, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(
+              Icons.Rounded.Close,
+              contentDescription = strings.actionClose,
+              tint = if (closeFocused) Color(0xFF090A0D) else Color.White,
+              modifier = Modifier.size(18.dp),
+            )
           }
         }
       }
@@ -1093,13 +1174,41 @@ private fun EpgProgramDetailsDialog(
           onClick = onPlayTimeshift,
           iconVector = Icons.Rounded.PlayArrow,
           tone = SettingsButtonTone.AMBER,
-          focusRequester = watchRequester,
-          modifier = Modifier.fillMaxWidth().testTag("epg_details_timeshift_button"),
+          focusRequester = timeshiftRequester,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                  when (event.key) {
+                    Key.DirectionUp -> {
+                      requestDialogFocus(closeRequester)
+                      true
+                    }
+                    Key.DirectionDown -> {
+                      requestDialogFocus(watchRequester)
+                      true
+                    }
+                    Key.DirectionLeft -> {
+                      requestDialogFocus(if (isRtl) recordRequester else watchRequester)
+                      true
+                    }
+                    Key.DirectionRight -> {
+                      requestDialogFocus(if (isRtl) watchRequester else recordRequester)
+                      true
+                    }
+                    else -> false
+                  }
+                } else {
+                  false
+                }
+              }
+              .testTag("epg_details_timeshift_button"),
         )
       }
 
       Row(
-        modifier = Modifier.fillMaxWidth().focusGroup(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         SettingsTvActionButton(
@@ -1107,27 +1216,112 @@ private fun EpgProgramDetailsDialog(
           onClick = onWatchLive,
           iconVector = Icons.Rounded.PlayArrow,
           tone = SettingsButtonTone.PRIMARY,
-          focusRequester = if (!canPlayTimeshift) watchRequester else null,
-          modifier = Modifier.weight(1f).testTag("epg_details_watch_button"),
+          focusRequester = watchRequester,
+          modifier =
+            Modifier
+              .weight(1f)
+              .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                  when (event.key) {
+                    Key.DirectionLeft,
+                    Key.DirectionRight -> {
+                      requestDialogFocus(recordRequester)
+                      true
+                    }
+                    Key.DirectionUp -> {
+                      requestDialogFocus(if (canPlayTimeshift) timeshiftRequester else closeRequester)
+                      true
+                    }
+                    Key.DirectionDown -> {
+                      requestDialogFocus(dailyRequester)
+                      true
+                    }
+                    else -> false
+                  }
+                } else {
+                  false
+                }
+              }
+              .testTag("epg_details_watch_button"),
         )
 
         SettingsTvActionButton(
           label = if (matchedSchedule != null) strings.epgCancelScheduleButton else strings.epgScheduleRecordButton,
           onClick = onToggleSchedule,
           tone = if (matchedSchedule != null) SettingsButtonTone.SECONDARY else SettingsButtonTone.DANGER,
-          modifier = Modifier.weight(1f).testTag("epg_details_record_button"),
+          focusRequester = recordRequester,
+          modifier =
+            Modifier
+              .weight(1f)
+              .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                  when (event.key) {
+                    Key.DirectionLeft,
+                    Key.DirectionRight -> {
+                      requestDialogFocus(watchRequester)
+                      true
+                    }
+                    Key.DirectionUp -> {
+                      requestDialogFocus(if (canPlayTimeshift) timeshiftRequester else closeRequester)
+                      true
+                    }
+                    Key.DirectionDown -> {
+                      requestDialogFocus(if (matchedRecording != null) deleteRequester else dailyRequester)
+                      true
+                    }
+                    else -> false
+                  }
+                } else {
+                  false
+                }
+              }
+              .testTag("epg_details_record_button"),
         )
       }
 
       Row(
-        modifier = Modifier.fillMaxWidth().focusGroup(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         SettingsTvActionButton(
           label = if (hasDailyRule) strings.epgRemoveDailyButton else strings.epgDailyRecordButton,
           onClick = onToggleDaily,
           tone = if (hasDailyRule) SettingsButtonTone.EMERALD else SettingsButtonTone.SECONDARY,
-          modifier = Modifier.weight(1f).testTag("epg_details_daily_button"),
+          focusRequester = dailyRequester,
+          modifier =
+            Modifier
+              .weight(1f)
+              .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                  when (event.key) {
+                    Key.DirectionLeft -> {
+                      if (matchedRecording != null) {
+                        requestDialogFocus(deleteRequester)
+                      } else {
+                        requestDialogFocus(if (isRtl) recordRequester else watchRequester)
+                      }
+                      true
+                    }
+                    Key.DirectionRight -> {
+                      if (matchedRecording != null) {
+                        requestDialogFocus(deleteRequester)
+                      } else {
+                        requestDialogFocus(if (isRtl) watchRequester else recordRequester)
+                      }
+                      true
+                    }
+                    Key.DirectionUp -> {
+                      requestDialogFocus(watchRequester)
+                      true
+                    }
+                    Key.DirectionDown -> true
+                    else -> false
+                  }
+                } else {
+                  false
+                }
+              }
+              .testTag("epg_details_daily_button"),
         )
 
         if (matchedRecording != null) {
@@ -1136,7 +1330,29 @@ private fun EpgProgramDetailsDialog(
             onClick = { onDeleteRecording(matchedRecording.id) },
             iconVector = Icons.Rounded.Delete,
             tone = SettingsButtonTone.DANGER,
-            modifier = Modifier.testTag("epg_details_delete_button"),
+            focusRequester = deleteRequester,
+            modifier =
+              Modifier
+                .onPreviewKeyEvent { event ->
+                  if (event.type == KeyEventType.KeyDown) {
+                    when (event.key) {
+                      Key.DirectionLeft,
+                      Key.DirectionRight -> {
+                        requestDialogFocus(dailyRequester)
+                        true
+                      }
+                      Key.DirectionUp -> {
+                        requestDialogFocus(recordRequester)
+                        true
+                      }
+                      Key.DirectionDown -> true
+                      else -> false
+                    }
+                  } else {
+                    false
+                  }
+                }
+                .testTag("epg_details_delete_button"),
           )
         }
       }

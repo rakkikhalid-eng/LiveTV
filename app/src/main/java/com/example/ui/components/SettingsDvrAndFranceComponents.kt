@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,10 +43,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
@@ -644,8 +652,89 @@ internal fun InAppUpdateCard(
   onRetryInstallPendingApk: () -> Unit,
   onUninstallCurrentApp: () -> Unit = {},
   onOpenUpdateUrl: (String) -> Unit,
+  onNavigateToSidebar: (() -> Unit)? = null,
 ) {
   val strings = LocalAppStrings.current
+  val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val checkRequester = remember { FocusRequester() }
+  val downloadRequester = remember { FocusRequester() }
+  val openUrlRequester = remember { FocusRequester() }
+  val installRequester = remember { FocusRequester() }
+  val uninstallRequester = remember { FocusRequester() }
+  val releasesRequester = remember { FocusRequester() }
+
+  var previousStateClass by remember { mutableStateOf(updateState::class) }
+  LaunchedEffect(updateState::class) {
+    val prev = previousStateClass
+    previousStateClass = updateState::class
+    if (prev != updateState::class) {
+      kotlinx.coroutines.delay(24L)
+      runCatching {
+        when (updateState) {
+          is AppUpdateState.Downloading -> checkRequester.requestFocus()
+          is AppUpdateState.ReadyToInstall -> installRequester.requestFocus()
+          is AppUpdateState.Error ->
+            if (updateState.isSignatureMismatch) uninstallRequester.requestFocus()
+            else checkRequester.requestFocus()
+          is AppUpdateState.Available ->
+            if (updateState.info.isDirectApk) downloadRequester.requestFocus()
+            else openUrlRequester.requestFocus()
+          is AppUpdateState.UpToDate -> checkRequester.requestFocus()
+          else -> Unit
+        }
+      }
+    }
+  }
+
+  val orderedRowRequesters =
+    buildList {
+      add(checkRequester)
+      when (updateState) {
+        is AppUpdateState.UpToDate -> {
+          if (updateState.noReleasesPublished) add(releasesRequester)
+        }
+        is AppUpdateState.Available -> {
+          if (updateState.info.isDirectApk) add(downloadRequester)
+          add(openUrlRequester)
+        }
+        is AppUpdateState.ReadyToInstall -> add(installRequester)
+        is AppUpdateState.Error -> {
+          if (updateState.isSignatureMismatch) add(uninstallRequester)
+          add(releasesRequester)
+        }
+        else -> Unit
+      }
+    }
+
+  fun Modifier.horizontalRowKeyNav(current: FocusRequester): Modifier =
+    onPreviewKeyEvent { event ->
+      if (event.type == KeyEventType.KeyDown) {
+        val idx = orderedRowRequesters.indexOf(current)
+        if (idx < 0) return@onPreviewKeyEvent false
+        val step =
+          when (event.key) {
+            Key.DirectionLeft -> if (isRtl) +1 else -1
+            Key.DirectionRight -> if (isRtl) -1 else +1
+            else -> 0
+          }
+        if (step != 0) {
+          val targetIdx = idx + step
+          if (targetIdx in orderedRowRequesters.indices) {
+            runCatching { orderedRowRequesters[targetIdx].requestFocus() }
+            true
+          } else if (targetIdx < 0 && onNavigateToSidebar != null) {
+            onNavigateToSidebar()
+            true
+          } else {
+            false
+          }
+        } else {
+          false
+        }
+      } else {
+        false
+      }
+    }
 
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
@@ -718,7 +807,7 @@ internal fun InAppUpdateCard(
     }
 
     Row(
-      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       SettingsTvActionButton(
@@ -726,7 +815,8 @@ internal fun InAppUpdateCard(
         onClick = onCheckForUpdates,
         iconVector = Icons.Rounded.Refresh,
         tone = SettingsButtonTone.SECONDARY,
-        modifier = Modifier.testTag("check_updates_button"),
+        focusRequester = checkRequester,
+        modifier = Modifier.horizontalRowKeyNav(checkRequester).testTag("check_updates_button"),
       )
 
       when (updateState) {
@@ -736,7 +826,8 @@ internal fun InAppUpdateCard(
               label = strings.updateDownloadButton,
               onClick = { onOpenUpdateUrl(com.example.util.AppUpdateChecker.GITHUB_RELEASES_PAGE_URL) },
               tone = SettingsButtonTone.AMBER,
-              modifier = Modifier.testTag("open_releases_page_button"),
+              focusRequester = releasesRequester,
+              modifier = Modifier.horizontalRowKeyNav(releasesRequester).testTag("open_releases_page_button"),
             )
           }
         }
@@ -748,14 +839,16 @@ internal fun InAppUpdateCard(
               label = strings.updateDownloadApkButton,
               onClick = { onDownloadAndInstall(info) },
               tone = SettingsButtonTone.EMERALD,
-              modifier = Modifier.testTag("download_update_button"),
+              focusRequester = downloadRequester,
+              modifier = Modifier.horizontalRowKeyNav(downloadRequester).testTag("download_update_button"),
             )
           }
           SettingsTvActionButton(
             label = strings.updateDownloadButton,
             onClick = { onOpenUpdateUrl(info.downloadUrl) },
             tone = SettingsButtonTone.SECONDARY,
-            modifier = Modifier.testTag("open_update_page_button"),
+            focusRequester = openUrlRequester,
+            modifier = Modifier.horizontalRowKeyNav(openUrlRequester).testTag("open_update_page_button"),
           )
         }
 
@@ -766,7 +859,8 @@ internal fun InAppUpdateCard(
               else strings.updateInstallNowButton,
             onClick = onRetryInstallPendingApk,
             tone = SettingsButtonTone.EMERALD,
-            modifier = Modifier.testTag("install_pending_apk_button"),
+            focusRequester = installRequester,
+            modifier = Modifier.horizontalRowKeyNav(installRequester).testTag("install_pending_apk_button"),
           )
         }
 
@@ -777,14 +871,16 @@ internal fun InAppUpdateCard(
               onClick = onUninstallCurrentApp,
               iconVector = Icons.Rounded.Delete,
               tone = SettingsButtonTone.AMBER,
-              modifier = Modifier.testTag("uninstall_old_app_button"),
+              focusRequester = uninstallRequester,
+              modifier = Modifier.horizontalRowKeyNav(uninstallRequester).testTag("uninstall_old_app_button"),
             )
           }
           SettingsTvActionButton(
             label = strings.updateDownloadButton,
             onClick = { onOpenUpdateUrl(com.example.util.AppUpdateChecker.GITHUB_RELEASES_PAGE_URL) },
             tone = SettingsButtonTone.SECONDARY,
-            modifier = Modifier.testTag("open_releases_page_button"),
+            focusRequester = releasesRequester,
+            modifier = Modifier.horizontalRowKeyNav(releasesRequester).testTag("open_releases_page_button"),
           )
         }
 
