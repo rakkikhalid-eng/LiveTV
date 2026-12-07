@@ -2207,4 +2207,59 @@ class ExampleUnitTest {
       assertTrue(s.startupUpdateVersionBadge("1.9", "2.0").contains("2.0"))
     }
   }
+
+  @Test
+  fun twoMLiveFeedWithOnlyFutureProgramsBackfillsPast6hTimeshiftSlots() {
+    // 2026-01-15 15:00:00 GMT; LeFigaro feed contains only evening programs (>= 20:00 GMT)
+    val nowGmt = 1_768_489_200_000L
+    val futureOnlyHtml =
+      """
+      <section>
+        <div class="program-card">
+          <span class="time">21:00</span>
+          <h3 class="program-title">Info Soir</h3>
+          <span class="genre">Information</span>
+        </div>
+        <div class="program-card">
+          <span class="time">21:45</span>
+          <h3 class="program-title">المسائية</h3>
+          <span class="genre">Information</span>
+        </div>
+      </section>
+      """.trimIndent()
+
+    val parsed = MoroccanEpgProvider.parseLeFigaro2mHtml(futureOnlyHtml, "2M.ma", nowGmt, AppLanguage.ARABIC)
+    assertNotNull(parsed)
+    val sixHoursAgo = nowGmt - 6L * 3_600_000L
+    val past6h = parsed!!.upcoming.filter { it.startMillis < nowGmt && it.endMillis > sixHoursAgo }
+    assertTrue("Expected backfilled past 6h timeshift programs for 2M", past6h.size >= 3)
+    assertTrue("Expected 12:45 news slot in 2M past 6h window", past6h.any { it.title == "الأخبار العربية" })
+    // Live scraped programs are preserved without duplicates/overlaps
+    val evening = parsed.upcoming.filter { it.title == "Info Soir" || it.title == "المسائية" }
+    assertEquals(2, evening.size)
+  }
+
+  @Test
+  fun safeLiveTimeshiftSeekMaintainsMarginFromExpiringEdgeAndAllowsMinorCdnLag() {
+    val windowStart = 1_000_000_000L
+    val duration2h = 7_200_000L
+    // Target older than windowStart must stay >= 25_000ms away from expiring segment #0
+    assertEquals(
+      25_000L,
+      MubasherPlayerManager.calculateSafeLiveTimeshiftSeekPositionMs(
+        windowStart,
+        duration2h,
+        windowStart - 120_000L,
+      ),
+    )
+    // Minor CDN lag (+45s past windowEnd) clamps safely to maxSeekablePos instead of aborting
+    assertEquals(
+      duration2h - 15_000L,
+      MubasherPlayerManager.calculateSafeLiveTimeshiftSeekPositionMs(
+        windowStart,
+        duration2h,
+        windowStart + duration2h + 45_000L,
+      ),
+    )
+  }
 }

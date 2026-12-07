@@ -887,6 +887,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
       _uiState.value.channels.filter { ch ->
         SnrtStreamResolver.isSnrtOrEasyBroadcast(ch) ||
           MoroccanPartnerResolver.needsDynamicResolution(ch) ||
+          ch.id == "fr_france24" ||
           ch.id == "fr_franceinfo" ||
           ch.id == "fr_bfmtv" ||
           ch.id == "fr_cnews"
@@ -913,13 +914,17 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
               MoroccanPartnerResolver.needsDynamicResolution(ch) -> {
                 val resolved = MoroccanPartnerResolver.resolveStream(ch, client, forceRefresh = false)
                 val targetUrl = resolved.primaryUrl.ifBlank { ch.streamUrl }
-                if (targetUrl.contains("playlist_dvr", ignoreCase = true)) {
+                val partnerKey = MoroccanPartnerResolver.canonicalKeyFor(ch).orEmpty()
+                if (partnerKey == MoroccanPartnerResolver.KEY_2M ||
+                  targetUrl.contains("playlist_dvr", ignoreCase = true)
+                ) {
+                  val (referer, origin) = MoroccanPartnerResolver.refererOriginForUrl(targetUrl, partnerKey)
                   val windowMs =
                     SnrtStreamResolver.probeDvrWindowMs(
                       streamUrl = targetUrl,
                       client = client,
-                      referer = MoroccanPartnerResolver.REFERER_MEDI1TV,
-                      origin = MoroccanPartnerResolver.ORIGIN_MEDI1TV,
+                      referer = referer,
+                      origin = origin,
                     )
                   if (SnrtStreamResolver.isRealTimeshiftWindow(windowMs)) {
                     _uiState.update { st ->
@@ -929,7 +934,23 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
                 }
               }
               FranceTntStreamResolver.needsDynamicResolution(ch) -> {
-                FranceTntStreamResolver.resolveStream(ch, client, forceRefresh = false)
+                val resolved = FranceTntStreamResolver.resolveStream(ch, client, forceRefresh = false)
+                val frKey = FranceTntStreamResolver.canonicalKeyFor(ch)
+                if (frKey == FranceTntStreamResolver.KEY_FRANCE24_FR) {
+                  val targetUrl = resolved.primaryUrl.ifBlank { ch.streamUrl }
+                  val windowMs =
+                    SnrtStreamResolver.probeDvrWindowMs(
+                      streamUrl = targetUrl,
+                      client = client,
+                      referer = "https://www.france24.com/",
+                      origin = "https://www.france24.com",
+                    )
+                  if (SnrtStreamResolver.isRealTimeshiftWindow(windowMs)) {
+                    _uiState.update { st ->
+                      st.copy(channelTimeshiftWindowsMs = st.channelTimeshiftWindowsMs + (ch.id to windowMs))
+                    }
+                  }
+                }
               }
             }
           }

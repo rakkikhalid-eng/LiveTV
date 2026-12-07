@@ -139,6 +139,9 @@ class MubasherPlayerManager(
   private var reconnectAttempt = 0
   private val timelineWindow = Timeline.Window()
   private var pendingTimeshiftEpochMs: Long? = null
+  private var pendingTimeshiftDeadlineMs: Long = 0L
+  private var activeTimeshiftTargetEpochMs: Long? = null
+  private var activeTimeshiftSeekSystemMs: Long = 0L
 
   fun currentResolvedStreamUrl(): String = currentAttemptedUrl.ifBlank { resolvedPrimaryUrl }
 
@@ -246,11 +249,7 @@ class MubasherPlayerManager(
             }
             Player.STATE_READY -> {
               reconnectAttempt = 0
-              val targetEpoch = pendingTimeshiftEpochMs
-              if (!isPlayingLocalRecording && targetEpoch != null) {
-                pendingTimeshiftEpochMs = null
-                seekToEpochMillis(targetEpoch)
-              }
+              tryConsumePendingTimeshift()
               if (exoPlayerInstance?.playWhenReady == true) {
                 _status.value = PlaybackStatus.Playing
                 _isPlaying.value = true
@@ -304,6 +303,17 @@ class MubasherPlayerManager(
         }
       }
 
+      override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+        try {
+          if (!isPlayingLocalRecording && pendingTimeshiftEpochMs != null) {
+            tryConsumePendingTimeshift()
+          }
+          updateProgressSnapshot()
+        } catch (t: Throwable) {
+          AppLogger.logError("onTimelineChanged", t)
+        }
+      }
+
       override fun onTracksChanged(tracks: Tracks) {
         try {
           parseTracks(tracks)
@@ -326,10 +336,42 @@ class MubasherPlayerManager(
             return
           }
 
+          if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            val player = exoPlayerInstance
+            if (player != null) {
+              val tsEpoch = currentPlaybackEpochOrTarget()
+              if (tsEpoch != null) {
+                val (wStart, _) = computeTimelineWindowSnapshot(player)
+                val safeTarget = maxOf(tsEpoch + 30_000L, if (wStart > 0L) wStart + 35_000L else tsEpoch + 30_000L)
+                pendingTimeshiftEpochMs = safeTarget
+                pendingTimeshiftDeadlineMs = System.currentTimeMillis() + 20_000L
+                activeTimeshiftTargetEpochMs = safeTarget
+                activeTimeshiftSeekSystemMs = System.currentTimeMillis()
+                AppLogger.log("Recovering timeshift after BEHIND_LIVE_WINDOW -> epoch=$safeTarget")
+              } else {
+                AppLogger.log("Recovering live HLS edge after BEHIND_LIVE_WINDOW")
+              }
+              player.seekToDefaultPosition()
+              player.prepare()
+              player.playWhenReady = true
+              return
+            }
+          }
+
           if (isDiscontinuityFailure(error)) {
             val player = exoPlayerInstance
             if (player != null) {
-              AppLogger.log("Recovering live HLS edge after timestamp discontinuity")
+              val tsEpoch = currentPlaybackEpochOrTarget()
+              if (tsEpoch != null) {
+                val safeTarget = tsEpoch + 15_000L
+                pendingTimeshiftEpochMs = safeTarget
+                pendingTimeshiftDeadlineMs = System.currentTimeMillis() + 20_000L
+                activeTimeshiftTargetEpochMs = safeTarget
+                activeTimeshiftSeekSystemMs = System.currentTimeMillis()
+                AppLogger.log("Recovering timeshift after audio discontinuity -> epoch=$safeTarget")
+              } else {
+                AppLogger.log("Recovering live HLS edge after timestamp discontinuity")
+              }
               player.seekToDefaultPosition()
               player.prepare()
               player.playWhenReady = true
@@ -338,6 +380,13 @@ class MubasherPlayerManager(
           }
 
           val httpCode = findHttpStatusCode(error)
+          if ((httpCode == 404 || httpCode == 410) && currentPlaybackEpochOrTarget() != null) {
+            val tsEpoch = currentPlaybackEpochOrTarget()!! + 30_000L
+            pendingTimeshiftEpochMs = tsEpoch
+            pendingTimeshiftDeadlineMs = System.currentTimeMillis() + 20_000L
+            activeTimeshiftTargetEpochMs = tsEpoch
+            activeTimeshiftSeekSystemMs = System.currentTimeMillis()
+          }
           val ch = currentChannel
           if (ch != null && FranceTntStreamResolver.needsDynamicResolution(ch)) {
             FranceTntStreamResolver.invalidateRememberedUrl(ch, currentAttemptedUrl)
@@ -414,6 +463,9 @@ class MubasherPlayerManager(
       tuneGeneration += 1L
       reconnectAttempt = 0
       pendingTimeshiftEpochMs = null
+      pendingTimeshiftDeadlineMs = 0L
+      activeTimeshiftTargetEpochMs = null
+      activeTimeshiftSeekSystemMs = 0L
       stopPlaybackForSwitch()
       _status.value = PlaybackStatus.Idle
       _playbackProgress.value = PlaybackProgressState(isLocalRecording = isPlayingLocalRecording)
@@ -436,6 +488,16 @@ class MubasherPlayerManager(
       activeUrlIndex = 0
       isPlayingLocalRecording = false
       pendingTimeshiftEpochMs = initialTimeshiftEpochMs
+      if (initialTimeshiftEpochMs != null) {
+        val nowMs = System.currentTimeMillis()
+        pendingTimeshiftDeadlineMs = nowMs + 20_000L
+        activeTimeshiftTargetEpochMs = initialTimeshiftEpochMs
+        activeTimeshiftSeekSystemMs = nowMs
+      } else {
+        pendingTimeshiftDeadlineMs = 0L
+        activeTimeshiftTargetEpochMs = null
+        activeTimeshiftSeekSystemMs = 0L
+      }
       _playbackProgress.value = PlaybackProgressState(isLocalRecording = false)
       tuneGeneration += 1L
       val expectedGen = tuneGeneration
@@ -635,6 +697,9 @@ class MubasherPlayerManager(
       activeUrlIndex = 0
       isPlayingLocalRecording = true
       pendingTimeshiftEpochMs = null
+      pendingTimeshiftDeadlineMs = 0L
+      activeTimeshiftTargetEpochMs = null
+      activeTimeshiftSeekSystemMs = 0L
       currentChannel = null
       tuneGeneration += 1L
       com.example.network.NetworkRuntimeConfig.setActivePlaybackFranceTnt(false)
@@ -731,6 +796,32 @@ class MubasherPlayerManager(
     }
   }
 
+  private fun currentPlaybackEpochOrTarget(): Long? {
+    pendingTimeshiftEpochMs?.let { return it }
+    val activeEpoch = activeTimeshiftTargetEpochMs ?: return null
+    val elapsed = (System.currentTimeMillis() - activeTimeshiftSeekSystemMs).coerceAtLeast(0L)
+    return activeEpoch + elapsed
+  }
+
+  private fun tryConsumePendingTimeshift() {
+    val targetEpoch = pendingTimeshiftEpochMs ?: return
+    if (isPlayingLocalRecording) {
+      pendingTimeshiftEpochMs = null
+      pendingTimeshiftDeadlineMs = 0L
+      return
+    }
+    if (pendingTimeshiftDeadlineMs > 0L && System.currentTimeMillis() > pendingTimeshiftDeadlineMs) {
+      AppLogger.log("Pending timeshift seek expired for epoch=$targetEpoch")
+      pendingTimeshiftEpochMs = null
+      pendingTimeshiftDeadlineMs = 0L
+      return
+    }
+    if (seekToEpochMillis(targetEpoch)) {
+      pendingTimeshiftEpochMs = null
+      pendingTimeshiftDeadlineMs = 0L
+    }
+  }
+
   fun seekToEpochMillis(epochMs: Long): Boolean {
     if (isPlayingLocalRecording) return false
     val player = exoPlayerInstance ?: return false
@@ -743,7 +834,7 @@ class MubasherPlayerManager(
         return false
       }
       val targetPos =
-        calculateTimeshiftSeekPositionMs(
+        calculateSafeLiveTimeshiftSeekPositionMs(
           windowStartEpochMs = windowStartEpoch,
           durationMs = windowDuration,
           targetEpochMs = epochMs,
@@ -753,6 +844,8 @@ class MubasherPlayerManager(
         player.playWhenReady = true
         player.play()
       }
+      activeTimeshiftTargetEpochMs = epochMs
+      activeTimeshiftSeekSystemMs = System.currentTimeMillis()
       updateProgressSnapshot()
       AppLogger.log("Timeshift seek to epoch=$epochMs -> pos=${targetPos}ms (window=${windowDuration}ms)")
       true
@@ -766,6 +859,10 @@ class MubasherPlayerManager(
     if (isPlayingLocalRecording) return
     val player = exoPlayerInstance ?: return
     try {
+      pendingTimeshiftEpochMs = null
+      pendingTimeshiftDeadlineMs = 0L
+      activeTimeshiftTargetEpochMs = null
+      activeTimeshiftSeekSystemMs = 0L
       player.seekToDefaultPosition()
       if (!player.isPlaying) {
         player.playWhenReady = true
@@ -1230,13 +1327,22 @@ class MubasherPlayerManager(
     val rawDuration = player.duration
     val playerDuration = if (rawDuration != C.TIME_UNSET && rawDuration > 0L) rawDuration else 0L
     val effectiveDuration = maxOf(timelineDuration, playerDuration)
+    val nowMillis = System.currentTimeMillis()
+    val timelineEndDeltaMs =
+      if (timelineStartEpoch > 0L && effectiveDuration > 0L) {
+        kotlin.math.abs((timelineStartEpoch + effectiveDuration) - nowMillis)
+      } else {
+        Long.MAX_VALUE
+      }
+    val hasPlausibleTimelineEpoch = timelineStartEpoch > 0L && timelineEndDeltaMs <= 5L * 60_000L
     val effectiveStart =
       when {
-        timelineStartEpoch > 0L -> timelineStartEpoch
+        hasPlausibleTimelineEpoch -> timelineStartEpoch
         !isPlayingLocalRecording &&
           player.isCurrentMediaItemDynamic &&
           effectiveDuration >= AppConstants.MIN_TIMESHIFT_WINDOW_MS ->
-          (System.currentTimeMillis() - effectiveDuration).coerceAtLeast(1L)
+          (nowMillis - effectiveDuration).coerceAtLeast(1L)
+        timelineStartEpoch > 0L -> timelineStartEpoch
         else -> 0L
       }
     return effectiveStart to effectiveDuration
@@ -1325,6 +1431,19 @@ class MubasherPlayerManager(
       if (targetEpochMs > windowEndEpochMs) return null
       val maxSeekablePos = (durationMs - 15_000L).coerceAtLeast(0L)
       return (targetEpochMs - windowStartEpochMs).coerceIn(0L, maxSeekablePos)
+    }
+
+    fun calculateSafeLiveTimeshiftSeekPositionMs(
+      windowStartEpochMs: Long,
+      durationMs: Long,
+      targetEpochMs: Long,
+    ): Long? {
+      if (durationMs < AppConstants.MIN_TIMESHIFT_WINDOW_MS || windowStartEpochMs <= 0L) return null
+      val windowEndEpochMs = windowStartEpochMs + durationMs
+      if (targetEpochMs > windowEndEpochMs + 90_000L) return null
+      val maxSeekablePos = (durationMs - 15_000L).coerceAtLeast(0L)
+      val minSafePos = minOf(25_000L, maxSeekablePos)
+      return (targetEpochMs - windowStartEpochMs).coerceIn(minSafePos, maxSeekablePos)
     }
 
     fun formatTimeshiftDurationLabel(windowMs: Long, language: AppLanguage): String {

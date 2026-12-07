@@ -1104,8 +1104,18 @@ object MoroccanEpgProvider {
     }
     PlaylistRepository.ALL_BUILT_IN_MOROCCAN_CHANNELS.forEach { ch ->
       val key = ch.epgId.ifBlank { ch.id }
-      if (!result.containsKey(key) || result[key]?.upcoming.isNullOrEmpty()) {
+      val existing = result[key]
+      if (existing == null || existing.upcoming.isEmpty()) {
         result[key] = buildStructuredMoroccanSchedule(ch, language, nowMillis)
+      } else {
+        result[key] =
+          backfillPastFromStructuredSchedule(
+            existing = existing,
+            channelId = ch.id,
+            epgKey = key,
+            language = language,
+            nowMillis = nowMillis,
+          )
       }
     }
     return result
@@ -1142,7 +1152,135 @@ object MoroccanEpgProvider {
     if (validPrograms.size < 2 || distinctTitles.size < 2) {
       return null
     }
-    return ChannelEpg(upcoming = validPrograms.sortedBy { it.startMillis }).atTime(nowMillis)
+    val sanitized = ChannelEpg(upcoming = validPrograms.sortedBy { it.startMillis }).atTime(nowMillis)
+    return backfillPastFromStructuredSchedule(
+      existing = sanitized,
+      channelId = "ma_2m",
+      epgKey = "2M.ma",
+      language = language,
+      nowMillis = nowMillis,
+    )
+  }
+
+  internal fun backfillPastFromStructuredSchedule(
+    existing: ChannelEpg,
+    channelId: String,
+    epgKey: String,
+    language: AppLanguage,
+    nowMillis: Long = System.currentTimeMillis(),
+  ): ChannelEpg {
+    val pastWindowFloor = nowMillis - 12L * 3_600_000L
+    val existingSorted =
+      existing.upcoming
+        .filter { it.endMillis > pastWindowFloor && it.startMillis < it.endMillis }
+        .sortedBy { it.startMillis }
+    if (existingSorted.isEmpty()) {
+      return buildStructuredScheduleForKey(channelId, epgKey, language, nowMillis)
+    }
+
+    val structuredSlots =
+      buildStructuredScheduleForKey(channelId, epgKey, language, nowMillis)
+        .upcoming
+        .filter { it.startMillis < nowMillis && it.endMillis > pastWindowFloor }
+
+    val backfilled = mutableListOf<EpgProgram>()
+    for (slot in structuredSlots) {
+      var cursorStart = maxOf(slot.startMillis, pastWindowFloor)
+      val slotEnd = slot.endMillis
+      if (cursorStart >= slotEnd || cursorStart >= nowMillis) continue
+
+      for (live in existingSorted) {
+        if (live.endMillis <= cursorStart) continue
+        if (live.startMillis >= slotEnd) break
+        if (live.startMillis > cursorStart && cursorStart < nowMillis) {
+          val pieceEnd = minOf(live.startMillis, slotEnd)
+          if (pieceEnd - cursorStart >= 5L * 60_000L) {
+            backfilled.add(slot.copy(startMillis = cursorStart, endMillis = pieceEnd))
+          }
+        }
+        cursorStart = maxOf(cursorStart, live.endMillis)
+        if (cursorStart >= slotEnd) break
+      }
+
+      if (cursorStart < slotEnd && cursorStart < nowMillis && (slotEnd - cursorStart) >= 5L * 60_000L) {
+        backfilled.add(slot.copy(startMillis = cursorStart, endMillis = slotEnd))
+      }
+    }
+
+    if (backfilled.isEmpty()) {
+      return existing.atTime(nowMillis)
+    }
+    val merged =
+      (existingSorted + backfilled)
+        .sortedBy { it.startMillis }
+        .distinctBy { it.startMillis to it.title }
+    return ChannelEpg(upcoming = merged).atTime(nowMillis)
+  }
+
+  private fun buildStructuredScheduleForKey(
+    channelId: String,
+    epgKey: String,
+    language: AppLanguage,
+    nowMillis: Long,
+  ): ChannelEpg {
+    val cal = Calendar.getInstance(MOROCCO_WALL_TIMEZONE).apply {
+      timeInMillis = nowMillis
+      set(Calendar.HOUR_OF_DAY, 0)
+      set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0)
+      set(Calendar.MILLISECOND, 0)
+    }
+    val todayMidnightMs = cal.timeInMillis
+    val dayMs = 24L * 60L * 60L * 1000L
+    val slots = moroccanGridForChannel(channelId, epgKey)
+    val resolvedKey = epgKey.ifBlank { channelId }
+
+    val programs = mutableListOf<EpgProgram>()
+    for (dayOffset in -1..1) {
+      val baseMs = todayMidnightMs + dayOffset * dayMs
+      for (i in slots.indices) {
+        val slot = slots[i]
+        val startMs = baseMs + (slot.hour * 60L + slot.minute) * 60_000L
+        val nextStartMs =
+          if (i + 1 < slots.size) {
+            baseMs + (slots[i + 1].hour * 60L + slots[i + 1].minute) * 60_000L
+          } else {
+            val firstTomorrow = slots.first()
+            baseMs + dayMs + (firstTomorrow.hour * 60L + firstTomorrow.minute) * 60_000L
+          }
+        val title =
+          when (language) {
+            AppLanguage.ARABIC -> slot.titleAr
+            AppLanguage.FRENCH -> slot.titleFr
+            AppLanguage.ENGLISH -> slot.titleEn
+          }
+        val category =
+          when (language) {
+            AppLanguage.ARABIC -> slot.categoryAr
+            AppLanguage.FRENCH -> slot.categoryFr
+            AppLanguage.ENGLISH -> slot.categoryEn
+          }
+        val desc =
+          when (language) {
+            AppLanguage.ARABIC -> slot.descAr
+            AppLanguage.FRENCH -> slot.descFr
+            AppLanguage.ENGLISH -> slot.descEn
+          }
+        programs.add(
+          EpgProgram(
+            channelId = resolvedKey,
+            title = title,
+            description = desc,
+            startMillis = startMs,
+            endMillis = nextStartMs,
+            category = category,
+          )
+        )
+      }
+    }
+
+    val filtered = programs.filter { it.endMillis >= nowMillis - 12L * 3_600_000L }.take(64)
+    return ChannelEpg(upcoming = filtered).atTime(nowMillis)
   }
 
   private fun buildBrief2mProgramDescription(
