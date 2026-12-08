@@ -165,7 +165,9 @@ object FranceTntStreamResolver {
     "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/infosport/live.livx/playlist.m3u8"
   const val CANONICAL_INFOSPORT_PARATV =
     "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/infosport-dm.m3u8"
-  const val CANONICAL_INFOSPORT_PRIMARY = CANONICAL_INFOSPORT_REDGE
+  const val CANONICAL_INFOSPORT_CLAIR =
+    "https://hls-m010.live-lv3.canalplus-cdn.net/live/disk/infosportplus-clair-hd/ios-v3-hd-clair/infosportplus-clair-hd.m3u8"
+  const val CANONICAL_INFOSPORT_PRIMARY = CANONICAL_INFOSPORT_CLAIR
 
   const val IPTV_ORG_FR_M3U_URL = "https://iptv-org.github.io/iptv/countries/fr.m3u"
   const val IPTV_ORG_FRA_M3U_URL = "https://iptv-org.github.io/iptv/languages/fra.m3u"
@@ -520,10 +522,16 @@ object FranceTntStreamResolver {
       ),
       ChannelSpec(
         key = KEY_INFOSPORT,
-        pageUrls = listOf("https://www.canalplus.com/chaines/infosportplus", "https://www.dailymotion.com/infosportplus"),
-        dailymotionProfiles = listOf("infosportplus", "CANALPLUS"),
+        pageUrls = listOf(
+          "https://www.canalplus.com/chaines/infosportplus",
+          "https://www.dailymotion.com/infosportplus",
+          "https://www.dailymotion.com/CANALPLUS",
+        ),
+        dailymotionProfiles = listOf("infosportplus", "CANALPLUS", "CanalPlusSport"),
         dailymotionIds = emptyList(),
         staticCandidates = listOf(
+          CANONICAL_INFOSPORT_CLAIR,
+          "https://hls-m010.live-lv3.canalplus-cdn.net/live/disk/infosportplus-hd/ios-v3-hd-clair/infosportplus-hd.m3u8",
           CANONICAL_INFOSPORT_REDGE,
           "https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/infosport/live.livx/playlist.m3u8",
           "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/infosport_fr/live.livx/playlist.m3u8",
@@ -531,7 +539,6 @@ object FranceTntStreamResolver {
           CANONICAL_INFOSPORT_PARATV,
           "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/infosportplus.m3u8",
           "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/infosport.m3u8",
-          "https://hls-m010.live-lv3.canalplus-cdn.net/live/disk/infosportplus-clair-hd/ios-v3-hd-clair/infosportplus-clair-hd.m3u8",
         ),
         referer = "https://www.canalplus.com/",
         isFastStaticCdn = false,
@@ -1210,9 +1217,29 @@ object FranceTntStreamResolver {
                 extractDailymotionLiveIdsFromJson(liveJson).forEach { dynamicIds.add(it) }
               }
             }
+            if (key == KEY_INFOSPORT && dynamicIds.isEmpty()) {
+              val searchLiveJson =
+                fetchTextUrl(
+                  url = "https://api.dailymotion.com/videos?search=infosport&live_onair=true&fields=id",
+                  client = probeClient,
+                  referer = "https://www.dailymotion.com/",
+                )
+              if (!searchLiveJson.isNullOrBlank()) {
+                extractDailymotionLiveIdsFromJson(searchLiveJson).forEach { dynamicIds.add(it) }
+              }
+            }
             spec?.dailymotionIds?.forEach { dynamicIds.add(it) }
             dynamicIds.take(3).forEach { dmId ->
               resolveDailymotionHls(dmId, probeClient, referer).forEach { dmFound.add(it) }
+            }
+            if (key == KEY_INFOSPORT && dmFound.isEmpty()) {
+              NewsStreamResolver.resolveYoutubeLiveFromQueries(
+                channelUrls = listOf(
+                  "https://www.youtube.com/@CANALplusSport/live",
+                  "https://www.youtube.com/results?search_query=INFOSPORT%2B+en+direct&sp=EgJAAQ%253D%253D",
+                ),
+                client = probeClient,
+              ).forEach { dmFound.add(it) }
             }
             dmFound.toList()
           }
@@ -1286,6 +1313,19 @@ object FranceTntStreamResolver {
             probeFirstWorkingFast(redgeCandidates, probeClient, referer, timeoutMs = probeTimeoutMs)
           if (winner != null) {
             return@withContext cacheAndRememberWinner(winner, redgeCandidates)
+          }
+          if (key == KEY_INFOSPORT) {
+            AppLogger.log("Redge stream for $key requires FairPlay DRM or failed probe; checking clear alternatives")
+            val dynamicOfficial = collectOfficialDynamic(includePages = true)
+            val clearPool =
+              (dynamicOfficial + staticOfficial + paraTvCandidates + otherCandidates)
+                .filter { isDirectHlsUrl(it) }
+                .distinct()
+            val clearWinner =
+              probeFirstWorkingFast(clearPool, probeClient, referer, timeoutMs = probeTimeoutMs)
+            if (clearWinner != null) {
+              return@withContext cacheAndRememberWinner(clearWinner, clearPool)
+            }
           }
           val redgePrimary = redgeCandidates.firstOrNull().orEmpty()
           val redgeBackup = redgeCandidates.getOrElse(1) { "" }
@@ -1683,6 +1723,19 @@ object FranceTntStreamResolver {
     }
   }
 
+  internal fun isClearPlayableHlsManifest(manifestText: String): Boolean {
+    if (!manifestText.contains("#EXTM3U", ignoreCase = true)) return false
+    val upper = manifestText.uppercase(Locale.US)
+    if (upper.contains("METHOD=SAMPLE-AES") ||
+      upper.contains("SKD://") ||
+      upper.contains("COM.APPLE.STREAMINGKEYDELIVERY") ||
+      upper.contains("INDISPONIBLE.TS")
+    ) {
+      return false
+    }
+    return true
+  }
+
   private fun probeM3u8Quick(url: String, client: OkHttpClient, referer: String): Boolean {
     return try {
       val effectiveReferer = effectiveRefererForUrl(url, referer)
@@ -1699,7 +1752,10 @@ object FranceTntStreamResolver {
       client.newCall(req).execute().use { resp ->
         if (!resp.isSuccessful) return false
         val body = resp.body?.string().orEmpty()
-        if (!body.contains("#EXTM3U", ignoreCase = true)) return false
+        if (!isClearPlayableHlsManifest(body)) {
+          AppLogger.log("FranceTNT probe rejected DRM/unavailable master manifest -> ${url.substringBefore("?")}")
+          return false
+        }
 
         val firstVariant = extractFirstVariantUri(body)
         if (!firstVariant.isNullOrBlank()) {
@@ -1717,7 +1773,11 @@ object FranceTntStreamResolver {
             client.newCall(childReq).execute().use { childResp ->
               if (!childResp.isSuccessful) return false
               val childBody = childResp.body?.string().orEmpty()
-              return childBody.contains("#EXTM3U", ignoreCase = true)
+              val childOk = isClearPlayableHlsManifest(childBody)
+              if (!childOk) {
+                AppLogger.log("FranceTNT probe rejected FairPlay/DRM or unavailable child manifest -> ${resolvedChild.substringBefore("?")}")
+              }
+              return childOk
             }
           }
         }

@@ -5,13 +5,17 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.AlJazeera360AccountStore
 import com.example.data.CatchupRepository
 import com.example.data.PlaylistRepository
+import com.example.model.CatchupEpisode
 import com.example.model.CatchupShow
+import com.example.model.CatchupSortOrder
 import com.example.model.Channel
+import com.example.model.PlaylistData
 import com.example.network.ChannelSourceOverride
 import com.example.player.FranceTntStreamResolver
 import com.example.player.NewsStreamResolver
 import com.example.ui.CategoryKeys
 import com.example.ui.MubasherUiState
+import com.example.util.AppUpdateChecker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -211,5 +215,131 @@ class CatchupAndSportsTest {
     assertNotNull(streams)
     assertTrue(streams?.first?.contains("master.m3u8") == true)
     assertTrue(streams?.second?.contains("itag=22") == true)
+  }
+
+  @Test
+  fun `liveTv update checker strictly allows only rakki29 LiveTV urls`() {
+    assertTrue(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki29/LiveTV/releases/download/v2.1/LiveTV-v2.1.apk"))
+    assertTrue(AppUpdateChecker.isAllowedRepoUrl("https://api.github.com/repos/rakki29/LiveTV/releases/latest"))
+    assertFalse(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki29/MubasherTV/releases/download/v2.0/app.apk"))
+    assertFalse(AppUpdateChecker.isAllowedRepoUrl("http://github.com/rakki29/LiveTV/releases/latest"))
+    assertFalse(AppUpdateChecker.isAllowedRepoUrl("https://evil.example.com/LiveTV.apk"))
+  }
+
+  @Test
+  fun `france tnt resolver rejects FairPlay DRM manifests and keeps clear streams`() {
+    val fairPlayManifest =
+      """
+      #EXTM3U
+      #EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI="skd://fairplay.example/key",KEYFORMAT="com.apple.streamingkeydelivery"
+      #EXTINF:6.0,
+      seg1.ts
+      """.trimIndent()
+    assertFalse(FranceTntStreamResolver.isClearPlayableHlsManifest(fairPlayManifest))
+
+    val unavailableManifest =
+      """
+      #EXTM3U
+      #EXTINF:10.0,
+      https://cdn.example.com/indisponible.ts
+      """.trimIndent()
+    assertFalse(FranceTntStreamResolver.isClearPlayableHlsManifest(unavailableManifest))
+
+    val clearManifest =
+      """
+      #EXTM3U
+      #EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1280x720
+      720p/index.m3u8
+      """.trimIndent()
+    assertTrue(FranceTntStreamResolver.isClearPlayableHlsManifest(clearManifest))
+  }
+
+  @Test
+  fun `catchup extracts vesper authorisationToken parses dates prunes stale archive and sorts newest first`() {
+    val vesperJson = """{"authorisationToken":"vesper_jwt_abc123456789","refreshToken":"ref_1","user":{"email":"u@test.com"}}"""
+    assertEquals("vesper_jwt_abc123456789", CatchupRepository.extractAccessTokenFromAuthJson(vesperJson))
+
+    val now = 1_796_688_000_000L // ~2026-12-07
+    val tsIso = CatchupRepository.parsePublishedTimestampMs("2026-12-06T20:00:00Z", now)
+    val tsRelAr = CatchupRepository.parsePublishedTimestampMs("منذ 3 أيام", now)
+    val tsOld = CatchupRepository.parsePublishedTimestampMs("2015-05-01T10:00:00Z", now)
+    assertTrue(tsIso > 0L)
+    assertTrue(tsRelAr in (now - 4L * 86_400_000L)..(now - 2L * 86_400_000L))
+
+    val oldDm =
+      CatchupEpisode(
+        id = "dm_old",
+        channelId = CatchupRepository.CHANNEL_2M,
+        showId = "2m_rachid_show",
+        showTitle = "رشيد شو",
+        title = "Archive 2015",
+        publishedDate = "2015-05-01",
+        publishedTimestampMs = tsOld,
+        dailymotionVideoId = "x2old15",
+      )
+    val recentYt =
+      CatchupEpisode(
+        id = "yt_recent",
+        channelId = CatchupRepository.CHANNEL_2M,
+        showId = "2m_rachid_show",
+        showTitle = "رشيد شو",
+        title = "New Episode 2026",
+        publishedDate = "2026-12-06",
+        publishedTimestampMs = tsIso,
+        youtubeVideoId = "newYt123456",
+      )
+    val undated =
+      CatchupEpisode(
+        id = "undated_1",
+        channelId = CatchupRepository.CHANNEL_2M,
+        showId = "2m_rachid_show",
+        showTitle = "رشيد شو",
+        title = "Undated Clip",
+        publishedDate = "",
+      )
+
+    val pruned = CatchupRepository.pruneStaleArchiveEpisodes(listOf(oldDm, recentYt, undated))
+    assertEquals(listOf(recentYt, undated), pruned)
+
+    val midRecent = recentYt.copy(id = "yt_older_recent", publishedDate = "2026-12-04", publishedTimestampMs = tsRelAr)
+    val newestFirst = CatchupRepository.sortEpisodes(listOf(undated, midRecent, recentYt), CatchupSortOrder.NEWEST_FIRST)
+    assertEquals(listOf("yt_recent", "yt_older_recent", "undated_1"), newestFirst.map { it.id })
+
+    val oldestFirst = CatchupRepository.sortEpisodes(listOf(undated, recentYt, midRecent), CatchupSortOrder.OLDEST_FIRST)
+    assertEquals(listOf("yt_older_recent", "yt_recent", "undated_1"), oldestFirst.map { it.id })
+  }
+
+  @Test
+  fun `playlist migration upgrades stale infosport redge and bein news urls`() {
+    val staleInfosport =
+      Channel(
+        number = 47,
+        id = "fr_infosport",
+        nameAr = "إنفو سبورت+",
+        nameEn = "Infosport+",
+        logoUrl = "",
+        category = PlaylistRepository.CATEGORY_SPORTS,
+        streamUrl = "https://r.eu.cdn-redge.media/livehls/oeu/fr/live/infosport/live.livx/playlist.m3u8",
+        epgId = "InfosportPlus.fr",
+      )
+    val staleBein =
+      Channel(
+        number = 46,
+        id = "sports_bein_news",
+        nameAr = "بي إن سبورتس الإخبارية",
+        nameEn = "beIN Sports News",
+        logoUrl = "",
+        category = PlaylistRepository.CATEGORY_SPORTS,
+        streamUrl = "https://beinsports-live.kwikmotion.com/beinsportsnewslive/playlist.m3u8",
+        epgId = "beINNews.qa",
+      )
+    val migrated =
+      PlaylistRepository.ensureBuiltInSnrtChannels(
+        PlaylistData(updatedAt = "12:00", epgUrl = "", channels = listOf(staleBein, staleInfosport))
+      )
+    val outInfosport = migrated.channels.first { it.id == "fr_infosport" }
+    val outBein = migrated.channels.first { it.id == "sports_bein_news" }
+    assertFalse(outInfosport.streamUrl.contains("cdn-redge.media", ignoreCase = true))
+    assertEquals(NewsStreamResolver.BEIN_NEWS_CANONICAL_PRIMARY, outBein.streamUrl)
   }
 }

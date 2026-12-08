@@ -7,6 +7,7 @@ import com.example.model.AlJazeera360AccountState
 import com.example.model.CatchupChannelSource
 import com.example.model.CatchupEpisode
 import com.example.model.CatchupShow
+import com.example.model.CatchupSortOrder
 import com.example.model.ResolvedCatchupMedia
 import com.example.util.AppLogger
 import java.net.URLEncoder
@@ -74,7 +75,10 @@ class AlJazeera360AccountStore(context: Context) {
   }
 
   fun authHeadersForUrl(url: String): Map<String, String> {
-    if (!url.contains("aljazeera", ignoreCase = true)) return emptyMap()
+    val isAjOrVesper =
+      url.contains("aljazeera", ignoreCase = true) ||
+        url.contains("onvesper.com", ignoreCase = true)
+    if (!isAjOrVesper) return emptyMap()
     val map = LinkedHashMap<String, String>()
     val token = getAccessToken()
     if (token.isNotBlank()) {
@@ -115,6 +119,31 @@ class CatchupRepository(
     return accountStore.loadState()
   }
 
+  fun clearCache() {
+    showCache.clear()
+    episodeCache.clear()
+  }
+
+  fun saveWebViewSession(
+    email: String,
+    accessToken: String,
+    cookies: String,
+  ): AlJazeera360AccountState {
+    val cleanToken =
+      accessToken.trim().removePrefix("Bearer ").removePrefix("bearer ").trim()
+    val cleanCookies = cookies.trim()
+    val cleanEmail = email.trim().ifBlank { "AlJazeera 360 Web Session" }
+    accountStore.saveSession(
+      email = cleanEmail,
+      displayName = cleanEmail,
+      accessToken = cleanToken,
+      cookies = cleanCookies,
+    )
+    episodeCache.keys.removeAll { it.startsWith("${CHANNEL_ALJAZEERA}_") }
+    showCache.remove(CHANNEL_ALJAZEERA)
+    return accountStore.loadState()
+  }
+
   suspend fun signInAlJazeera360(
     email: String,
     password: String,
@@ -144,8 +173,60 @@ class CatchupRepository(
       }
 
       try {
-        // Step 1: Warm up aljazeera360.com login page to discover any runtime API URLs or CSRF tokens
         val collectedCookies = LinkedHashMap<String, String>()
+        var signedInToken = ""
+        var resolvedDisplayName = cleanEmail
+
+        // Step 1: Primary Al Jazeera 360 Endeavor / Vesper API v2 login ({"id": ..., "secret": ...})
+        val vesperPayload =
+          JSONObject()
+            .put("id", cleanEmail)
+            .put("secret", password)
+            .toString()
+        val vesperReq =
+          Request.Builder()
+            .url(VESPER_LOGIN_URL)
+            .post(vesperPayload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Content-Type", "application/json")
+            .header("Realm", VESPER_REALM)
+            .header("x-api-key", VESPER_API_KEY)
+            .header("x-app-var", VESPER_APP_VAR)
+            .header("Origin", "https://www.aljazeera360.com")
+            .header("Referer", "https://www.aljazeera360.com/")
+            .build()
+
+        runCatching {
+          ioClient.newCall(vesperReq).execute().use { resp ->
+            collectResponseCookies(resp.headers("Set-Cookie"), collectedCookies)
+            val body = resp.body?.string().orEmpty()
+            val token = extractAccessTokenFromAuthJson(body)
+            if (token.isNotBlank()) {
+              signedInToken = token
+              resolvedDisplayName = extractDisplayNameFromAuthJson(body).ifBlank { cleanEmail }
+            } else {
+              AppLogger.log("AJ360 Vesper login HTTP ${resp.code}: ${body.take(180)}")
+            }
+          }
+        }.onFailure { err ->
+          AppLogger.log("AJ360 Vesper login exception: ${err.message}")
+        }
+
+        if (signedInToken.isNotBlank()) {
+          val cookieHeader = collectedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+          accountStore.saveSession(
+            email = cleanEmail,
+            displayName = resolvedDisplayName,
+            accessToken = signedInToken,
+            cookies = cookieHeader,
+          )
+          episodeCache.keys.removeAll { it.startsWith("${CHANNEL_ALJAZEERA}_") }
+          showCache.remove(CHANNEL_ALJAZEERA)
+          return@withContext Result.success(accountStore.loadState())
+        }
+
+        // Step 2: Fallback discovery & credentials endpoints on aljazeera360.com / id.aljazeera.net
         var discoveredApiBase = "https://www.aljazeera360.com"
         var csrfToken = ""
 
@@ -163,7 +244,7 @@ class CatchupRepository(
                 val body = resp.body?.string().orEmpty()
                 if (body.isNotBlank()) {
                   val apiMatch =
-                    Regex("""https?://[a-z0-9.-]*aljazeera[a-z0-9.-]*/api(?:/v\d+)?""", RegexOption.IGNORE_CASE)
+                    Regex("""https?://[a-z0-9.-]*(?:aljazeera|onvesper)[a-z0-9.-]*/api(?:/v\d+)?""", RegexOption.IGNORE_CASE)
                       .find(body)
                   if (apiMatch != null) {
                     discoveredApiBase = apiMatch.value.substringBefore("/api")
@@ -179,20 +260,21 @@ class CatchupRepository(
             }
           }
 
-        // Step 2: Try known Al Jazeera 360 & ID auth JSON endpoints
         val authJsonEndpoints =
           listOf(
+            "$discoveredApiBase/api/v2/login",
             "$discoveredApiBase/api/auth/login",
             "$discoveredApiBase/api/v1/auth/login",
             "$discoveredApiBase/api/v2/auth/login",
             "https://www.aljazeera360.com/api/auth/login",
             "https://www.aljazeera360.com/api/auth/callback/credentials",
             "https://id.aljazeera.net/api/auth/login",
-            "https://api.aljazeera360.com/api/v1/auth/login",
           ).distinct()
 
         val jsonPayload =
           JSONObject()
+            .put("id", cleanEmail)
+            .put("secret", password)
             .put("email", cleanEmail)
             .put("username", cleanEmail)
             .put("password", password)
@@ -200,9 +282,6 @@ class CatchupRepository(
               if (csrfToken.isNotBlank()) put("csrfToken", csrfToken)
             }
             .toString()
-
-        var signedInToken = ""
-        var resolvedDisplayName = cleanEmail
 
         for (endpoint in authJsonEndpoints) {
           val reqBuilder =
@@ -213,6 +292,12 @@ class CatchupRepository(
               .header("Accept", "application/json, text/plain, */*")
               .header("Origin", "https://www.aljazeera360.com")
               .header("Referer", "https://www.aljazeera360.com/")
+          if (endpoint.contains("onvesper.com", ignoreCase = true)) {
+            reqBuilder
+              .header("Realm", VESPER_REALM)
+              .header("x-api-key", VESPER_API_KEY)
+              .header("x-app-var", VESPER_APP_VAR)
+          }
           if (collectedCookies.isNotEmpty()) {
             reqBuilder.header("Cookie", collectedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
           }
@@ -358,12 +443,15 @@ class CatchupRepository(
     channelId: String,
     show: CatchupShow,
     language: AppLanguage,
+    sortOrder: CatchupSortOrder = CatchupSortOrder.NEWEST_FIRST,
     forceRefresh: Boolean = false,
   ): List<CatchupEpisode> =
     withContext(Dispatchers.IO) {
       val cacheKey = "${channelId}_${show.id}_${language.code}"
       if (!forceRefresh) {
-        episodeCache[cacheKey]?.let { if (it.isNotEmpty()) return@withContext it }
+        episodeCache[cacheKey]?.let { cached ->
+          if (cached.isNotEmpty()) return@withContext sortEpisodes(cached, sortOrder)
+        }
       }
 
       val collected =
@@ -373,18 +461,20 @@ class CatchupRepository(
           else -> emptyList()
         }
 
-      val distinct =
-        collected
-          .filter { it.title.isNotBlank() }
-          .distinctBy { ep ->
-            ep.youtubeVideoId.ifBlank { ep.dailymotionVideoId.ifBlank { ep.sourcePageUrl.ifBlank { ep.title } } }
-          }
-          .take(30)
+      val cleaned =
+        pruneStaleArchiveEpisodes(
+          collected
+            .filter { it.title.isNotBlank() }
+            .distinctBy { ep ->
+              ep.youtubeVideoId.ifBlank { ep.dailymotionVideoId.ifBlank { ep.sourcePageUrl.ifBlank { ep.title } } }
+            },
+        )
+      val sorted = sortEpisodes(cleaned, sortOrder).take(30)
 
-      if (distinct.isNotEmpty()) {
-        episodeCache[cacheKey] = distinct
+      if (sorted.isNotEmpty()) {
+        episodeCache[cacheKey] = sorted
       }
-      distinct
+      sorted
     }
 
   suspend fun resolvePlayableEpisodeStream(episode: CatchupEpisode): ResolvedCatchupMedia? =
@@ -458,6 +548,17 @@ class CatchupRepository(
               )
             }
           }
+          // Try Vesper/Dice API playback endpoint if signed in and content/vod ID exists in Next.js HTML
+          val token = accountStore.getAccessToken()
+          if (token.isNotBlank() && episode.sourcePageUrl.contains("aljazeera360", ignoreCase = true)) {
+            resolveVesperContentStream(html, token)?.let { vesperUrl ->
+              return@withContext ResolvedCatchupMedia(
+                episode = episode,
+                streamUrl = vesperUrl,
+                customHeaders = extraHeaders,
+              )
+            }
+          }
         }
       }
 
@@ -484,6 +585,30 @@ class CatchupRepository(
 
       null
     }
+
+  private fun resolveVesperContentStream(html: String, token: String): String? {
+    val vodIdMatch =
+      Regex(""""(?:vodId|id|videoId)"\s*:\s*(\d{4,10})""").find(html)?.groupValues?.get(1)
+        ?: return null
+    val req =
+      Request.Builder()
+        .url("https://web.api.onvesper.com/api/v4/content/vod/$vodIdMatch?include_playback_details=URL")
+        .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+        .header("Accept", "application/json")
+        .header("Authorization", "Bearer $token")
+        .header("Realm", VESPER_REALM)
+        .header("x-api-key", VESPER_API_KEY)
+        .header("x-app-var", VESPER_APP_VAR)
+        .header("Origin", "https://www.aljazeera360.com")
+        .header("Referer", "https://www.aljazeera360.com/")
+        .build()
+    return runCatching {
+      ioClient.newCall(req).execute().use { resp ->
+        if (!resp.isSuccessful) return@use null
+        extractDirectVideoUrlsFromHtml(resp.body?.string().orEmpty()).firstOrNull()
+      }
+    }.getOrNull()
+  }
 
   private fun discoverAlJazeeraShows(): List<CatchupShow> {
     val found = mutableListOf<CatchupShow>()
@@ -529,21 +654,24 @@ class CatchupRepository(
       }
     }
 
-    // Source B: Official 2MTV Dailymotion API (2M publishes full replay bulletins & shows on Dailymotion)
+    // Source B: Official 2MTV Dailymotion API sorted newest-first
     val dmQuery = URLEncoder.encode(show.queryHint.ifBlank { show.titleAr }, "UTF-8")
     val dmApiUrl =
-      "https://api.dailymotion.com/user/2MTV/videos?fields=id,title,created_time,duration,thumbnail_480_url,description&search=$dmQuery&limit=20"
+      "https://api.dailymotion.com/user/2MTV/videos?fields=id,title,created_time,duration,thumbnail_480_url,description&search=$dmQuery&sort=recent&limit=20"
     fetchText(dmApiUrl, mapOf("Referer" to "https://www.dailymotion.com/"))?.let { json ->
       results.addAll(parseDailymotionApiVideos(json, CHANNEL_2M, show))
     }
 
-    // Source C: Official 2MTV YouTube channel RSS / search feed (reliable dated videos)
+    // Source C: Official 2MTV YouTube channel RSS + newest-first search feed
     val ytSearchQuery = "2M TV ${show.queryHint.ifBlank { show.titleAr }}"
     results.addAll(fetchYoutubeEpisodesForQuery(CHANNEL_2M, show, ytSearchQuery, filter2mChannel = true))
+    val rssEpisodes = fetchYoutubeRssFeed(CHANNEL_2M, show, YOUTUBE_2M_CHANNEL_ID)
+    val matchingRss = rssEpisodes.filter { doesTitleMatchShow(it.title, show) }
+    results.addAll(matchingRss)
 
     if (results.isEmpty()) {
       // Fallback to 2MTV official YouTube RSS feed so 2M replay is never empty
-      results.addAll(fetchYoutubeRssFeed(CHANNEL_2M, show, YOUTUBE_2M_CHANNEL_ID))
+      results.addAll(rssEpisodes)
     }
 
     return results
@@ -577,9 +705,11 @@ class CatchupRepository(
 
     val searchQuery = "الجزيرة ${show.queryHint.ifBlank { show.titleAr }}"
     results.addAll(fetchYoutubeEpisodesForQuery(CHANNEL_ALJAZEERA, show, searchQuery, filter2mChannel = false))
+    val ajRss = fetchYoutubeRssFeed(CHANNEL_ALJAZEERA, show, YOUTUBE_AJ_CHANNEL_ID)
+    results.addAll(ajRss.filter { doesTitleMatchShow(it.title, show) })
 
     if (results.isEmpty()) {
-      results.addAll(fetchYoutubeRssFeed(CHANNEL_ALJAZEERA, show, YOUTUBE_AJ_CHANNEL_ID))
+      results.addAll(ajRss)
     }
 
     return results
@@ -592,20 +722,23 @@ class CatchupRepository(
     filter2mChannel: Boolean,
   ): List<CatchupEpisode> {
     val encoded = URLEncoder.encode(query, "UTF-8")
-    val searchUrl =
+    // Global YouTube search sorted by Upload Date (sp=CAI%253D) brings newest episodes first
+    val uploadDateSortedUrl = "https://www.youtube.com/results?search_query=$encoded&sp=CAI%253D"
+    val sortedHtml = fetchText(uploadDateSortedUrl, mapOf("Referer" to "https://www.youtube.com/"))
+    val sortedParsed =
+      if (!sortedHtml.isNullOrBlank()) parseYoutubeSearchHtml(sortedHtml, channelId, show) else emptyList()
+
+    val channelSearchUrl =
       if (filter2mChannel) {
         "https://www.youtube.com/@2mtv/search?query=$encoded"
       } else {
         "https://www.youtube.com/@aljazeera/search?query=$encoded"
       }
-    val html = fetchText(searchUrl, mapOf("Referer" to "https://www.youtube.com/"))
-    val parsedChannelSearch =
-      if (!html.isNullOrBlank()) parseYoutubeSearchHtml(html, channelId, show) else emptyList()
-    if (parsedChannelSearch.isNotEmpty()) return parsedChannelSearch
+    val channelHtml = fetchText(channelSearchUrl, mapOf("Referer" to "https://www.youtube.com/"))
+    val channelParsed =
+      if (!channelHtml.isNullOrBlank()) parseYoutubeSearchHtml(channelHtml, channelId, show) else emptyList()
 
-    val globalUrl = "https://www.youtube.com/results?search_query=$encoded"
-    val globalHtml = fetchText(globalUrl, mapOf("Referer" to "https://www.youtube.com/")) ?: return emptyList()
-    return parseYoutubeSearchHtml(globalHtml, channelId, show)
+    return (sortedParsed + channelParsed).distinctBy { it.youtubeVideoId }
   }
 
   private fun fetchYoutubePlaylistRss(
@@ -732,8 +865,14 @@ class CatchupRepository(
     private const val M2_REPLAY_AR_URL = "https://www.2m.ma/ar/replay"
     private const val M2_REPLAY_FR_URL = "https://www.2m.ma/fr/replay"
 
+    private const val VESPER_LOGIN_URL = "https://web.api.onvesper.com/api/v2/login"
+    private const val VESPER_REALM = "dce.aljazeera"
+    private const val VESPER_API_KEY = "857a1e5d-e35e-4fdf-805b-a87b6f8364bf"
+    private const val VESPER_APP_VAR = "6.60.0"
+
     private const val YOUTUBE_AJ_CHANNEL_ID = "UCfiwzLy-8yKzIbsmZTzxDgw"
-    private const val YOUTUBE_2M_CHANNEL_ID = "UClozwh5URilIQpDFeXchzwQ"
+    private const val YOUTUBE_2M_CHANNEL_ID = "UClozwh5URilIQpDFeXch8qw"
+    private const val ARCHIVE_CUTOFF_2023_MS = 1672531200000L // 2023-01-01T00:00:00Z
 
     val BUILT_IN_CATCHUP_CHANNELS: List<CatchupChannelSource> =
       listOf(
@@ -969,24 +1108,35 @@ class CatchupRepository(
 
     internal fun extractAccessTokenFromAuthJson(json: String): String {
       if (json.isBlank()) return ""
+      val tokenKeys =
+        listOf(
+          "authorisationToken",
+          "authorizationToken",
+          "accessToken",
+          "access_token",
+          "token",
+          "jwt",
+          "id_token",
+        )
       val parsed =
         runCatching {
           val obj = JSONObject(json)
-          listOf("accessToken", "access_token", "token", "jwt", "id_token")
-            .firstNotNullOfOrNull { key ->
-              obj.optString(key, "").trim().takeIf { it.isNotBlank() }
-            }
+          tokenKeys.firstNotNullOfOrNull { key ->
+            obj.optString(key, "").trim().takeIf { it.isNotBlank() }
+          }
             ?: obj.optJSONObject("data")?.let { dataObj ->
-              listOf("accessToken", "access_token", "token", "jwt")
-                .firstNotNullOfOrNull { key ->
-                  dataObj.optString(key, "").trim().takeIf { it.isNotBlank() }
-                }
+              tokenKeys.firstNotNullOfOrNull { key ->
+                dataObj.optString(key, "").trim().takeIf { it.isNotBlank() }
+              }
             }
         }.getOrNull()
       if (!parsed.isNullOrBlank()) return parsed
 
       val regex =
-        Regex(""""(?:accessToken|access_token|token|jwt)"\s*:\s*"([^"]{12,})"""", RegexOption.IGNORE_CASE)
+        Regex(
+          """"(?:authorisationToken|authorizationToken|accessToken|access_token|token|jwt|id_token)"\s*:\s*"([^"]{12,})"""",
+          RegexOption.IGNORE_CASE,
+        )
       return regex.find(json)?.groupValues?.get(1).orEmpty()
     }
 
@@ -1163,6 +1313,7 @@ class CatchupRepository(
               showTitle = show.titleAr.ifBlank { show.titleEn },
               title = title,
               publishedDate = dateStr,
+              publishedTimestampMs = parsePublishedTimestampMs(dateStr),
               description = descStr.ifBlank { show.descriptionAr },
               sourcePageUrl = fullPageUrl,
               directStreamUrl = mediaUrl,
@@ -1291,6 +1442,7 @@ class CatchupRepository(
               showTitle = show.titleAr.ifBlank { show.titleEn },
               title = title,
               publishedDate = date,
+              publishedTimestampMs = parsePublishedTimestampMs(date),
               durationText = formatDurationIfSeconds(duration),
               description = desc.ifBlank { show.descriptionAr },
               thumbnailUrl = thumb,
@@ -1323,7 +1475,8 @@ class CatchupRepository(
             val title = item.optString("title", "").trim()
             if (id.isBlank() || title.isBlank()) continue
             val createdSec = item.optLong("created_time", 0L)
-            val dateStr = if (createdSec > 0L) dateFmt.format(Date(createdSec * 1000L)) else ""
+            val timestampMs = if (createdSec > 0L) createdSec * 1000L else 0L
+            val dateStr = if (createdSec > 0L) dateFmt.format(Date(timestampMs)) else ""
             val durationSec = item.optInt("duration", 0)
             val thumb = item.optString("thumbnail_480_url", "")
             val desc = item.optString("description", "").trim().take(240)
@@ -1335,6 +1488,7 @@ class CatchupRepository(
                 showTitle = show.titleAr.ifBlank { show.titleEn },
                 title = title,
                 publishedDate = dateStr,
+                publishedTimestampMs = timestampMs,
                 durationText = formatSecondsToClock(durationSec),
                 description = desc.ifBlank { show.descriptionAr },
                 thumbnailUrl = thumb,
@@ -1348,10 +1502,17 @@ class CatchupRepository(
       if (parsedViaOrgJson.isSuccess && results.isNotEmpty()) return results
 
       // JVM unit test fallback parser when org.json is stubbed
-      val leafRegex = Regex("""\{[^{}]*"id"\s*:\s*"([a-z0-9]{5,12})"[^{}]*"title"\s*:\s*"([^"]+)"[^{}]*\}""", RegexOption.IGNORE_CASE)
-      leafRegex.findAll(unescapeText(jsonString)).forEach { m ->
+      val blockRegex = Regex("""\{[^{}]*"id"\s*:\s*"([a-z0-9]{5,12})"[^{}]*\}""", RegexOption.IGNORE_CASE)
+      blockRegex.findAll(unescapeText(jsonString)).forEach { m ->
+        val block = m.value
         val id = m.groupValues[1]
-        val title = m.groupValues[2]
+        val title =
+          Regex(""""title"\s*:\s*"([^"]+)"""").find(block)?.groupValues?.get(1)?.trim().orEmpty()
+        if (title.isBlank()) return@forEach
+        val createdSec =
+          Regex(""""created_time"\s*:\s*(\d+)""").find(block)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val timestampMs = if (createdSec > 0L) createdSec * 1000L else 0L
+        val dateStr = if (createdSec > 0L) dateFmt.format(Date(timestampMs)) else ""
         results.add(
           CatchupEpisode(
             id = "dm_$id",
@@ -1359,7 +1520,8 @@ class CatchupRepository(
             showId = show.id,
             showTitle = show.titleAr.ifBlank { show.titleEn },
             title = title,
-            publishedDate = "",
+            publishedDate = dateStr,
+            publishedTimestampMs = timestampMs,
             description = show.descriptionAr,
             sourcePageUrl = "https://www.dailymotion.com/video/$id",
             dailymotionVideoId = id,
@@ -1395,6 +1557,7 @@ class CatchupRepository(
               showTitle = show.titleAr.ifBlank { show.titleEn },
               title = title,
               publishedDate = published,
+              publishedTimestampMs = parsePublishedTimestampMs(published),
               description = desc.ifBlank { show.descriptionAr },
               thumbnailUrl = thumb.ifBlank { "https://i.ytimg.com/vi/$vidId/hqdefault.jpg" },
               sourcePageUrl = "https://www.youtube.com/watch?v=$vidId",
@@ -1436,6 +1599,7 @@ class CatchupRepository(
             showTitle = show.titleAr.ifBlank { show.titleEn },
             title = title,
             publishedDate = dateText,
+            publishedTimestampMs = parsePublishedTimestampMs(dateText),
             durationText = lengthText,
             description = snippet.ifBlank { show.descriptionAr },
             thumbnailUrl = "https://i.ytimg.com/vi/$vidId/hqdefault.jpg",
@@ -1445,6 +1609,100 @@ class CatchupRepository(
         )
       }
       return results.distinctBy { it.youtubeVideoId }
+    }
+
+    internal fun parsePublishedTimestampMs(
+      raw: String,
+      nowMillis: Long = System.currentTimeMillis(),
+    ): Long {
+      val clean = raw.trim()
+      if (clean.isBlank()) return 0L
+
+      // Pure numeric epoch timestamp (seconds or millis)
+      if (clean.all { it.isDigit() } && clean.length in 9..13) {
+        val num = clean.toLongOrNull() ?: return 0L
+        return if (clean.length <= 10) num * 1000L else num
+      }
+
+      // Structured date formats (ISO, yyyy-MM-dd, dd/MM/yyyy, etc.)
+      val isoFormats =
+        listOf(
+          "yyyy-MM-dd'T'HH:mm:ss'Z'",
+          "yyyy-MM-dd'T'HH:mm:ssXXX",
+          "yyyy-MM-dd HH:mm:ss",
+          "yyyy-MM-dd",
+          "yyyy/MM/dd",
+          "dd/MM/yyyy",
+          "dd-MM-yyyy",
+        )
+      val prefix = clean.take(25)
+      for (pattern in isoFormats) {
+        runCatching {
+          val sdf =
+            SimpleDateFormat(pattern, Locale.US).apply {
+              isLenient = false
+              timeZone = TimeZone.getTimeZone("UTC")
+            }
+          val parsed = sdf.parse(if (pattern.length <= 10) clean.take(10) else prefix)
+          if (parsed != null) return parsed.time
+        }
+      }
+
+      // Relative time strings in English, Arabic, and French
+      val lower = clean.lowercase(Locale.US)
+      val numMatch = Regex("""(\d+)""").find(lower)?.groupValues?.get(1)?.toLongOrNull() ?: 1L
+      val dayMs = 86_400_000L
+      return when {
+        lower.contains("minute") || lower.contains("دقيق") || lower.contains("دقائق") ->
+          (nowMillis - numMatch * 60_000L).coerceAtLeast(1L)
+        lower.contains("ساعتين") -> (nowMillis - 2L * 3_600_000L).coerceAtLeast(1L)
+        lower.contains("hour") || lower.contains("heure") || lower.contains("ساع") ->
+          (nowMillis - numMatch * 3_600_000L).coerceAtLeast(1L)
+        lower.contains("يومين") -> (nowMillis - 2L * dayMs).coerceAtLeast(1L)
+        lower.contains("day") || lower.contains("jour") || lower.contains("يوم") || lower.contains("أيام") || lower.contains("ايام") ->
+          (nowMillis - numMatch * dayMs).coerceAtLeast(1L)
+        lower.contains("أسبوعين") || lower.contains("اسبوعين") ->
+          (nowMillis - 14L * dayMs).coerceAtLeast(1L)
+        lower.contains("week") || lower.contains("semaine") || lower.contains("أسبوع") || lower.contains("اسبوع") || lower.contains("أسابيع") ->
+          (nowMillis - numMatch * 7L * dayMs).coerceAtLeast(1L)
+        lower.contains("شهرين") -> (nowMillis - 60L * dayMs).coerceAtLeast(1L)
+        lower.contains("month") || lower.contains("mois") || lower.contains("شهر") || lower.contains("أشهر") || lower.contains("اشهر") ->
+          (nowMillis - numMatch * 30L * dayMs).coerceAtLeast(1L)
+        lower.contains("سنتين") || lower.contains("عامين") ->
+          (nowMillis - 730L * dayMs).coerceAtLeast(1L)
+        lower.contains("year") || lower.contains("an") || lower.contains("سن") || lower.contains("عام") ->
+          (nowMillis - numMatch * 365L * dayMs).coerceAtLeast(1L)
+        else -> 0L
+      }
+    }
+
+    internal fun pruneStaleArchiveEpisodes(episodes: List<CatchupEpisode>): List<CatchupEpisode> {
+      if (episodes.size <= 1) return episodes
+      val hasModernEpisode = episodes.any { it.publishedTimestampMs >= ARCHIVE_CUTOFF_2023_MS }
+      if (!hasModernEpisode) return episodes
+      return episodes.filterNot { ep ->
+        ep.dailymotionVideoId.isNotBlank() &&
+          ep.publishedTimestampMs in 1L until ARCHIVE_CUTOFF_2023_MS
+      }
+    }
+
+    internal fun sortEpisodes(
+      episodes: List<CatchupEpisode>,
+      sortOrder: CatchupSortOrder,
+    ): List<CatchupEpisode> {
+      val withTimestamps =
+        episodes.map { ep ->
+          if (ep.publishedTimestampMs > 0L) ep
+          else ep.copy(publishedTimestampMs = parsePublishedTimestampMs(ep.publishedDate))
+        }
+      val dated = withTimestamps.filter { it.publishedTimestampMs > 0L }
+      val undated = withTimestamps.filter { it.publishedTimestampMs <= 0L }
+      val sortedDated =
+        when (sortOrder) {
+          CatchupSortOrder.NEWEST_FIRST -> dated.sortedByDescending { it.publishedTimestampMs }
+          CatchupSortOrder.OLDEST_FIRST -> dated.sortedBy { it.publishedTimestampMs }
+        }
+      return sortedDated + undated
     }
 
     private fun doesTitleMatchShow(title: String, show: CatchupShow): Boolean {

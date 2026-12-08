@@ -75,6 +75,7 @@ interface AppStrings {
   val settingsTabPlaylists: String
   val settingsTabNetwork: String
   val settingsTabRemote: String
+  val settingsTabCatchup: String
   val settingsTabDiagnostics: String
   val networkSectionTitle: String
   val networkSectionDesc: String
@@ -322,6 +323,19 @@ interface AppStrings {
   val aj360AccountInvalidInput: String
   val aj360AccountSignInSuccess: String
   val aj360AccountSignInFailed: String
+  val catchupSettingsTitle: String
+  val catchupSettingsDesc: String
+  val aj360WebViewSignInButton: String
+  val aj360WebViewDialogTitle: String
+  val aj360WebViewDialogHint: String
+  val aj360CookiesGuideTitle: String
+  val aj360CookiesGuideBody: String
+  val catchupSortOrderTitle: String
+  val catchupSortNewestFirst: String
+  val catchupSortOldestFirst: String
+  val catchupClearCacheButton: String
+  val toastCatchupCacheCleared: String
+  val catchupOpenSettingsButton: String
 }
 
 object AppStringsProvider {
@@ -337,7 +351,7 @@ val LocalAppStrings = staticCompositionLocalOf<AppStrings> { EnglishStrings }
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.ENGLISH }
 
 private object EnglishStrings : AppStrings {
-  override val appName = "Mubasher TV"
+  override val appName = "LiveTV"
   override val liveBadge = "LIVE"
   override val nowLabel = "NOW"
   override val nextLabel = "NEXT"
@@ -393,11 +407,12 @@ private object EnglishStrings : AppStrings {
   override val settingsTabPlaylists = "Playlists"
   override val settingsTabNetwork = "Network"
   override val settingsTabRemote = "Remote"
+  override val settingsTabCatchup = "Catchup"
   override val settingsTabDiagnostics = "Diagnostics"
   override val networkSectionTitle = "Connection, Encrypted DNS & HLS Proxy"
   override val networkSectionDesc = "Use DNS-over-HTTPS (DoH) to avoid ISP DNS filtering or route geo-restricted HLS streams through a Cloudflare Worker proxy."
   override val networkDohTitle = "Encrypted DNS (DoH)"
-  override val networkDohDesc = "Encrypts DNS resolution inside Mubasher TV without affecting other apps."
+  override val networkDohDesc = "Encrypts DNS resolution inside LiveTV without affecting other apps."
   override val dohSystemLabel = "System DNS (Default)"
   override val dohDnsSbLabel = "DNS.SB — Unfiltered DoH (Recommended)"
   override val dohCloudflareLabel = "Cloudflare (1.1.1.1 DoH)"
@@ -484,7 +499,7 @@ private object EnglishStrings : AppStrings {
   override val dialogNoAudio = "Default stream audio track active."
   override val dialogNoSubtitles = "No embedded subtitle tracks in this stream."
   override val subtitleOffOption = "Off"
-  override val exitDialogTitle = "Exit Mubasher TV?"
+  override val exitDialogTitle = "Exit LiveTV?"
   override val exitDialogMessage = "Are you sure you want to close the application?"
   override val exitConfirmButton = "Exit App"
   override val exitCancelButton = "Stay"
@@ -589,7 +604,7 @@ private object EnglishStrings : AppStrings {
   override val dvrRetention7d = "7 Days"
   override val dvrRetention14d = "14 Days"
   override val dvrRetention30d = "30 Days"
-  override val dvrFolderHint = "Saved in: Movies/MubasherTV/Recordings/<ChannelName>"
+  override val dvrFolderHint = "Saved in: Movies/LiveTV/Recordings/<ChannelName>"
   override val remoteFocusSoundTitle = "Soft Channel Navigation Tick"
   override val remoteFocusSoundDesc = "Plays a gentle acoustic click when moving between channels and menus."
   override val recPlayerBackToList = "Back to Recordings"
@@ -617,7 +632,7 @@ private object EnglishStrings : AppStrings {
   override val timeshiftDynamicBadge: (String) -> String = { dur -> "$dur Timeshift" }
   override val epgWatchTimeshiftButton = "Play from Timeshift"
   override val epgTimeshiftBadge = "TIMESHIFT"
-  override val updateNoReleasesPublished = "No APK release published on GitHub yet. Publish a v1.5+ release in rakki29/MubasherTV."
+  override val updateNoReleasesPublished = "No APK release published on GitHub yet. Publish a release in rakki29/LiveTV."
   override val settingsLogoCacheTitle = "Local Channel Logos Cache"
   override val settingsLogoCacheDesc = "Save channel logos permanently inside device storage so channel lists open faster and work offline."
   override val settingsLogoCacheToggleTitle = "Keep channel logos on device"
@@ -672,11 +687,24 @@ private object EnglishStrings : AppStrings {
   override val aj360AccountSignedOutStatus = "Not signed in (using public streams)"
   override val aj360AccountInvalidInput = "Enter your email and password (or paste a session token)."
   override val aj360AccountSignInSuccess = "Signed in to Al Jazeera 360"
-  override val aj360AccountSignInFailed = "Could not verify credentials automatically. Check your email/password or paste a session token."
+  override val aj360AccountSignInFailed = "Could not sign in automatically. Try 'Sign In via Browser (WebView)' below or paste your Cookies / Token."
+  override val catchupSettingsTitle = "Catchup & Channel Accounts"
+  override val catchupSettingsDesc = "Manage Al Jazeera 360 login, session cookies/token, episode date sorting, and 2M / Al Jazeera replay cache."
+  override val aj360WebViewSignInButton = "Sign In via Browser (WebView)"
+  override val aj360WebViewDialogTitle = "Al Jazeera 360 Browser Sign-In"
+  override val aj360WebViewDialogHint = "Sign in on the official page below. LiveTV automatically captures your session cookies and token once signed in."
+  override val aj360CookiesGuideTitle = "What are Cookies / Session Token & how do they work?"
+  override val aj360CookiesGuideBody = "Cookies & Token act as your digital session key after signing in on aljazeera360.com. You don't need to extract them manually: tap 'Sign In via Browser (WebView)' and log in normally, or paste an 'Authorization: Bearer ...' / Cookie header from browser DevTools to keep your session unlocked inside LiveTV."
+  override val catchupSortOrderTitle = "Catchup Episode Order"
+  override val catchupSortNewestFirst = "Newest Episodes First (Latest Date on Page 1)"
+  override val catchupSortOldestFirst = "Oldest Episodes First"
+  override val catchupClearCacheButton = "Clear Catchup Cache & Refresh"
+  override val toastCatchupCacheCleared = "Catchup cache cleared"
+  override val catchupOpenSettingsButton = "Catchup Settings"
 }
 
 private object ArabicStrings : AppStrings {
-  override val appName = "Mubasher TV"
+  override val appName = "LiveTV"
   override val liveBadge = "مباشر"
   override val nowLabel = "الآن"
   override val nextLabel = "التالي"
@@ -732,6 +760,7 @@ private object ArabicStrings : AppStrings {
   override val settingsTabPlaylists = "القوائم"
   override val settingsTabNetwork = "الشبكة"
   override val settingsTabRemote = "الريموت"
+  override val settingsTabCatchup = "كاتش أب"
   override val settingsTabDiagnostics = "التشخيص"
   override val networkSectionTitle = "الاتصال و DNS المشفر و HLS Proxy"
   override val networkSectionDesc = "استعمل DNS-over-HTTPS لتجاوز حجب المزود أو وجّه القنوات المحجوبة جغرافياً عبر رابط Cloudflare Worker."
@@ -823,7 +852,7 @@ private object ArabicStrings : AppStrings {
   override val dialogNoAudio = "المسار الصوتي الافتراضي قيد التشغيل."
   override val dialogNoSubtitles = "لا تتوفر مسارات ترجمة في هذا البث."
   override val subtitleOffOption = "إيقاف"
-  override val exitDialogTitle = "الخروج من Mubasher TV؟"
+  override val exitDialogTitle = "الخروج من LiveTV؟"
   override val exitDialogMessage = "هل تريد بالتأكيد إغلاق التطبيق والخروج؟"
   override val exitConfirmButton = "خروج"
   override val exitCancelButton = "البقاء"
@@ -928,7 +957,7 @@ private object ArabicStrings : AppStrings {
   override val dvrRetention7d = "7 أيام"
   override val dvrRetention14d = "14 يوماً"
   override val dvrRetention30d = "30 يوماً"
-  override val dvrFolderHint = "مجلد الحفظ: Movies/MubasherTV/Recordings/<اسم القناة>"
+  override val dvrFolderHint = "مجلد الحفظ: Movies/LiveTV/Recordings/<اسم القناة>"
   override val remoteFocusSoundTitle = "رنة خفيفة عند التنقل بين القنوات"
   override val remoteFocusSoundDesc = "تُصدر نقرة صوتية ناعمة وهادئة أثناء التحرك داخل لائحة القنوات والقوائم."
   override val recPlayerBackToList = "العودة للتسجيلات"
@@ -972,7 +1001,7 @@ private object ArabicStrings : AppStrings {
   override val sidebarTimeshiftProgramsTitle = "برامج التايم شيفت المتاحة"
   override val sidebarTimeshiftEmpty = "لا توجد برامج سابقة ضمن مدة التايم شيفت حالياً."
   override val sidebarTimeshiftOpenDesc: (String) -> String = { name -> "برامج التايم شيفت لقناة $name" }
-  override val startupUpdateTitle = "تحديث جديد متاح لتطبيق Mubasher TV"
+  override val startupUpdateTitle = "تحديث جديد متاح لتطبيق LiveTV"
   override val startupUpdateVersionBadge: (String, String) -> String = { cur, latest -> "v$cur ← v$latest" }
   override val startupUpdateFeaturesLabel = "ميزات التحديث الجديد:"
   override val startupUpdateFallbackFeatures =
@@ -1011,11 +1040,24 @@ private object ArabicStrings : AppStrings {
   override val aj360AccountSignedOutStatus = "غير مسجل الدخول (يعمل بالبث العام المتاح)"
   override val aj360AccountInvalidInput = "يرجى إدخال البريد الإلكتروني وكلمة المرور أو لصق رمز الجلسة."
   override val aj360AccountSignInSuccess = "تم تسجيل الدخول في الجزيرة 360 بنجاح"
-  override val aj360AccountSignInFailed = "تعذر تسجيل الدخول التلقائي. تأكد من البيانات أو أضف رمز الجلسة."
+  override val aj360AccountSignInFailed = "تعذر تسجيل الدخول المباشر. جرّب زر 'الدخول عبر المتصفح (WebView)' أدناه أو ألصق الكوكيز/التوكن."
+  override val catchupSettingsTitle = "إعدادات كاتش أب وحسابات القنوات"
+  override val catchupSettingsDesc = "إدارة حساب الجزيرة 360، الكوكيز وجلسة الدخول، وترتيب حلقات دوزيم والجزيرة حسب أحدث تاريخ."
+  override val aj360WebViewSignInButton = "الدخول عبر المتصفح (WebView)"
+  override val aj360WebViewDialogTitle = "تسجيل الدخول في الجزيرة 360"
+  override val aj360WebViewDialogHint = "سجّل الدخول بحسابك في الصفحة الرسمية أسفله، وسيقوم التطبيق تلقائياً بالتقاط الكوكيز والتوكن فور إتمام الدخول."
+  override val aj360CookiesGuideTitle = "ما دور خانة الكوكيز (Cookies / Token) وكيف تستغلها؟"
+  override val aj360CookiesGuideBody = "الكوكيز (Cookies) أو رمز الجلسة (Bearer Token) هما بطاقة الدخول المؤقتة التي يثبت بها الموقع أنك مسجّل بحسابك دون الحاجة لإعادة إدخال كلمة المرور. أسهل طريقة: اضغط زر 'الدخول عبر المتصفح (WebView)' وسجّل دخولك مرة واحدة ليلتقطها التطبيق تلقائياً، أو انسخ Cookie / Token من متصفح الحاسوب (F12 → Network/Storage) وألصقه هنا لفتح جميع حلقات وبرامج الجزيرة 360."
+  override val catchupSortOrderTitle = "ترتيب حلقات كاتش أب (2M والجزيرة)"
+  override val catchupSortNewestFirst = "الأحدث أولاً (آخر الحلقات في الصفحة الأولى)"
+  override val catchupSortOldestFirst = "الأقدم أولاً"
+  override val catchupClearCacheButton = "مسح ذاكرة كاتش أب وتحديث الحلقات"
+  override val toastCatchupCacheCleared = "تم مسح ذاكرة كاتش أب وإعادة الجلب"
+  override val catchupOpenSettingsButton = "فتح إعدادات كاتش أب"
 }
 
 private object FrenchStrings : AppStrings {
-  override val appName = "Mubasher TV"
+  override val appName = "LiveTV"
   override val liveBadge = "DIRECT"
   override val nowLabel = "EN COURS"
   override val nextLabel = "SUIVANT"
@@ -1071,6 +1113,7 @@ private object FrenchStrings : AppStrings {
   override val settingsTabPlaylists = "Listes"
   override val settingsTabNetwork = "Réseau"
   override val settingsTabRemote = "Télécommande"
+  override val settingsTabCatchup = "Replay"
   override val settingsTabDiagnostics = "Diagnostic"
   override val networkSectionTitle = "Connexion, DNS chiffré (DoH) & Proxy HLS"
   override val networkSectionDesc = "Utilisez DNS-over-HTTPS pour éviter le filtrage FAI ou passez par un Cloudflare Worker pour les flux géo-bloqués."
@@ -1162,7 +1205,7 @@ private object FrenchStrings : AppStrings {
   override val dialogNoAudio = "Piste audio par défaut active."
   override val dialogNoSubtitles = "Aucun sous-titre disponible dans ce flux."
   override val subtitleOffOption = "Désactivés"
-  override val exitDialogTitle = "Quitter Mubasher TV ?"
+  override val exitDialogTitle = "Quitter LiveTV ?"
   override val exitDialogMessage = "Voulez-vous vraiment fermer l'application ?"
   override val exitConfirmButton = "Quitter"
   override val exitCancelButton = "Rester"
@@ -1267,7 +1310,7 @@ private object FrenchStrings : AppStrings {
   override val dvrRetention7d = "7 jours"
   override val dvrRetention14d = "14 jours"
   override val dvrRetention30d = "30 jours"
-  override val dvrFolderHint = "Dossier : Movies/MubasherTV/Recordings/<Chaîne>"
+  override val dvrFolderHint = "Dossier : Movies/LiveTV/Recordings/<Chaîne>"
   override val remoteFocusSoundTitle = "Son doux de navigation"
   override val remoteFocusSoundDesc = "Émet un léger clic discret lors du déplacement dans la liste des chaînes."
   override val recPlayerBackToList = "Retour aux enregistrements"
@@ -1350,5 +1393,18 @@ private object FrenchStrings : AppStrings {
   override val aj360AccountSignedOutStatus = "Non connecté (flux publics)"
   override val aj360AccountInvalidInput = "Saisissez votre e-mail et mot de passe ou un jeton de session."
   override val aj360AccountSignInSuccess = "Connecté à Al Jazeera 360"
-  override val aj360AccountSignInFailed = "Échec de la connexion automatique. Vérifiez vos identifiants ou ajoutez un jeton."
+  override val aj360AccountSignInFailed = "Échec de connexion directe. Essayez « Connexion via navigateur (WebView) » ci-dessous ou collez votre Cookie / Token."
+  override val catchupSettingsTitle = "Paramètres Replay & Comptes"
+  override val catchupSettingsDesc = "Gérez le compte Al Jazeera 360, les cookies de session, le tri par date et le cache 2M / Al Jazeera."
+  override val aj360WebViewSignInButton = "Connexion via navigateur (WebView)"
+  override val aj360WebViewDialogTitle = "Connexion Al Jazeera 360"
+  override val aj360WebViewDialogHint = "Connectez-vous sur la page officielle ci-dessous. LiveTV récupère automatiquement vos cookies et jeton."
+  override val aj360CookiesGuideTitle = "À quoi servent les Cookies / Token et comment les utiliser ?"
+  override val aj360CookiesGuideBody = "Les cookies et le jeton (Token) servent de clé de session confirmant votre connexion sur aljazeera360.com. Le plus simple est de cliquer sur « Connexion via navigateur (WebView) » pour que LiveTV les capture automatiquement, ou de coller un Cookie / Bearer Token depuis les outils développeur."
+  override val catchupSortOrderTitle = "Tri des épisodes Replay"
+  override val catchupSortNewestFirst = "Plus récents d'abord (Page 1 à jour)"
+  override val catchupSortOldestFirst = "Plus anciens d'abord"
+  override val catchupClearCacheButton = "Vider le cache Replay"
+  override val toastCatchupCacheCleared = "Cache Replay effacé"
+  override val catchupOpenSettingsButton = "Paramètres Replay"
 }

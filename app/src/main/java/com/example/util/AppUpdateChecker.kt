@@ -130,16 +130,17 @@ class UpdateInstallStatusReceiver : BroadcastReceiver() {
 }
 
 object AppUpdateChecker {
+  const val GITHUB_OWNER_REPO = "rakki29/LiveTV"
   const val GITHUB_RELEASES_API_URL =
-    "https://api.github.com/repos/rakki29/MubasherTV/releases/latest"
+    "https://api.github.com/repos/rakki29/LiveTV/releases/latest"
   const val GITHUB_RELEASES_LIST_URL =
-    "https://api.github.com/repos/rakki29/MubasherTV/releases?per_page=5"
+    "https://api.github.com/repos/rakki29/LiveTV/releases?per_page=5"
   const val GITHUB_RELEASES_ATOM_URL =
-    "https://github.com/rakki29/MubasherTV/releases.atom"
+    "https://github.com/rakki29/LiveTV/releases.atom"
   const val GITHUB_RELEASES_LATEST_WEB_URL =
-    "https://github.com/rakki29/MubasherTV/releases/latest"
+    "https://github.com/rakki29/LiveTV/releases/latest"
   const val GITHUB_RELEASES_PAGE_URL =
-    "https://github.com/rakki29/MubasherTV/releases"
+    "https://github.com/rakki29/LiveTV/releases"
 
   private val _installOutcomes = MutableSharedFlow<InstallOutcome>(extraBufferCapacity = 8)
   val installOutcomes: SharedFlow<InstallOutcome> = _installOutcomes.asSharedFlow()
@@ -148,9 +149,28 @@ object AppUpdateChecker {
     _installOutcomes.tryEmit(outcome)
   }
 
+  fun isAllowedRepoUrl(url: String): Boolean {
+    val clean = url.trim()
+    if (clean.isEmpty()) return false
+    if (clean.contains("MubasherTV", ignoreCase = true)) return false
+    val uri = runCatching { java.net.URI(clean) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    val host = uri.host.orEmpty().lowercase(java.util.Locale.US)
+    val path = uri.path.orEmpty()
+    return when (host) {
+      "github.com", "www.github.com" ->
+        path.startsWith("/$GITHUB_OWNER_REPO/", ignoreCase = true) ||
+          path.equals("/$GITHUB_OWNER_REPO", ignoreCase = true)
+      "api.github.com" ->
+        path.startsWith("/repos/$GITHUB_OWNER_REPO/", ignoreCase = true) ||
+          path.equals("/repos/$GITHUB_OWNER_REPO", ignoreCase = true)
+      else -> false
+    }
+  }
+
   internal fun buildExpandedAssetsUrl(tag: String): String {
     val encodedTag = java.net.URLEncoder.encode(tag.trim(), "UTF-8").replace("+", "%20")
-    return "https://github.com/rakki29/MubasherTV/releases/expanded_assets/$encodedTag"
+    return "https://github.com/$GITHUB_OWNER_REPO/releases/expanded_assets/$encodedTag"
   }
 
   private fun buildDirectGitHubClient(baseClient: OkHttpClient): OkHttpClient =
@@ -233,7 +253,7 @@ object AppUpdateChecker {
         .url(url)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", "MubasherTV/$currentVersion")
+        .header("User-Agent", "LiveTV/$currentVersion")
         .build()
     return httpClient.newCall(request).execute().use { response ->
       if (response.code == 404) return@use null
@@ -252,7 +272,7 @@ object AppUpdateChecker {
         .url(GITHUB_RELEASES_LIST_URL)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", "MubasherTV/$currentVersion")
+        .header("User-Agent", "LiveTV/$currentVersion")
         .build()
     return httpClient.newCall(request).execute().use { response ->
       if (response.code == 404) return@use null
@@ -272,7 +292,7 @@ object AppUpdateChecker {
           Request.Builder()
             .url(GITHUB_RELEASES_ATOM_URL)
             .header("Accept", "application/atom+xml,application/xml,text/xml;q=0.9,*/*;q=0.8")
-            .header("User-Agent", "MubasherTV/$currentVersion")
+            .header("User-Agent", "LiveTV/$currentVersion")
             .build()
         httpClient.newCall(atomReq).execute().use { resp ->
           if (!resp.isSuccessful) return@runCatching null
@@ -292,11 +312,12 @@ object AppUpdateChecker {
             Request.Builder()
               .url(GITHUB_RELEASES_LATEST_WEB_URL)
               .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
-              .header("User-Agent", "MubasherTV/$currentVersion")
+              .header("User-Agent", "LiveTV/$currentVersion")
               .build()
           httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@runCatching null
             val finalUrl = resp.request.url.toString()
+            if (!isAllowedRepoUrl(finalUrl)) return@runCatching null
             val tagMatch = Regex("/releases/tag/([^/?#]+)").find(finalUrl)
             if (tagMatch != null) {
               val rawTag = java.net.URLDecoder.decode(tagMatch.groupValues[1], "UTF-8").trim()
@@ -345,7 +366,7 @@ object AppUpdateChecker {
             .url(buildExpandedAssetsUrl(resolvedTag))
             .header("Accept", "text/html,*/*;q=0.8")
             .header("X-Requested-With", "XMLHttpRequest")
-            .header("User-Agent", "MubasherTV/$currentVersion")
+            .header("User-Agent", "LiveTV/$currentVersion")
             .build()
         httpClient.newCall(assetsReq).execute().use { resp ->
           if (!resp.isSuccessful) return@runCatching null
@@ -354,13 +375,13 @@ object AppUpdateChecker {
       }.getOrNull()
 
     val tagPageApkUrl =
-      if (expandedApkUrl.isNullOrBlank() && info.downloadUrl.contains("/releases/tag/")) {
+      if (expandedApkUrl.isNullOrBlank() && info.downloadUrl.contains("/releases/tag/") && isAllowedRepoUrl(info.downloadUrl)) {
         runCatching {
           val tagReq =
             Request.Builder()
               .url(info.downloadUrl)
               .header("Accept", "text/html,*/*;q=0.8")
-              .header("User-Agent", "MubasherTV/$currentVersion")
+              .header("User-Agent", "LiveTV/$currentVersion")
               .build()
           httpClient.newCall(tagReq).execute().use { resp ->
             if (!resp.isSuccessful) return@runCatching null
@@ -439,12 +460,15 @@ object AppUpdateChecker {
     if (rawTag.isBlank()) return null
 
     val cleanVersion = normalizeVersionString(rawTag.ifEmpty { currentVersion })
-    val releaseUrl =
+    val candidateUrl =
       when {
         linkHref.startsWith("http") -> linkHref
         linkHref.startsWith("/") -> "https://github.com$linkHref"
-        else -> "https://github.com/rakki29/MubasherTV/releases/tag/$rawTag"
+        else -> "https://github.com/$GITHUB_OWNER_REPO/releases/tag/$rawTag"
       }
+    val releaseUrl =
+      if (isAllowedRepoUrl(candidateUrl)) candidateUrl
+      else "https://github.com/$GITHUB_OWNER_REPO/releases/tag/$rawTag"
 
     return AppUpdateInfo(
       latestVersion = cleanVersion,
@@ -458,21 +482,16 @@ object AppUpdateChecker {
 
   internal fun extractApkUrlFromExpandedAssetsHtml(html: String): String? {
     if (html.isBlank()) return null
-    val hrefMatch =
+    val matches =
       Regex("""(?is)<a\b[^>]*href=["']([^"']+\.apk(?:\?[^"']*)?)["']""")
-        .find(html)
-        ?.groupValues
-        ?.getOrNull(1)
-        ?.replace("&amp;", "&")
-        ?.trim()
-    if (!hrefMatch.isNullOrBlank()) {
-      return if (hrefMatch.startsWith("http", ignoreCase = true)) {
-        hrefMatch
-      } else {
-        "https://github.com/${hrefMatch.trimStart('/')}"
-      }
-    }
-    return null
+        .findAll(html)
+        .mapNotNull { m ->
+          val rawHref = m.groupValues.getOrNull(1)?.replace("&amp;", "&")?.trim().orEmpty()
+          if (rawHref.isBlank()) null
+          else if (rawHref.startsWith("http", ignoreCase = true)) rawHref
+          else "https://github.com/${rawHref.trimStart('/')}"
+        }
+    return matches.firstOrNull { isAllowedRepoUrl(it) }
   }
 
   private fun decodeXmlAndHtmlText(raw: String): String =
@@ -600,6 +619,9 @@ object AppUpdateChecker {
         if (!info.isDirectApk && !info.downloadUrl.endsWith(".apk", ignoreCase = true)) {
           error("No direct .apk asset in latest release")
         }
+        if (!isAllowedRepoUrl(info.downloadUrl)) {
+          error("Untrusted update source URL (must belong to $GITHUB_OWNER_REPO)")
+        }
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         updatesDir.listFiles()?.forEach { old ->
           if (old.isFile && old.name.endsWith(".apk", ignoreCase = true)) {
@@ -607,13 +629,13 @@ object AppUpdateChecker {
           }
         }
         val safeVersion = info.latestVersion.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val targetFile = File(updatesDir, "MubasherTV-v$safeVersion.apk")
-        val tempFile = File(updatesDir, "MubasherTV-v$safeVersion.apk.part")
+        val targetFile = File(updatesDir, "LiveTV-v$safeVersion.apk")
+        val tempFile = File(updatesDir, "LiveTV-v$safeVersion.apk.part")
 
         val request =
           Request.Builder()
             .url(info.downloadUrl)
-            .header("User-Agent", "MubasherTV/${info.latestVersion}")
+            .header("User-Agent", "LiveTV/${info.latestVersion}")
             .build()
 
         val downloadClient = buildDirectGitHubClient(httpClient)
@@ -791,7 +813,7 @@ object AppUpdateChecker {
       }
       val sessionId = installer.createSession(params)
       installer.openSession(sessionId).use { session ->
-        session.openWrite("mubasher_update.apk", 0L, apkFile.length()).use { out ->
+        session.openWrite("livetv_update.apk", 0L, apkFile.length()).use { out ->
           FileInputStream(apkFile).use { input ->
             input.copyTo(out)
           }
@@ -850,7 +872,8 @@ object AppUpdateChecker {
         val cleanVersion = normalizeVersionString(rawTag.ifEmpty { currentVersion })
         val releaseName = obj.optString("name", "").trim().ifEmpty { "v$cleanVersion" }
         val releaseNotes = obj.optString("body", "").trim()
-        val htmlUrl = obj.optString("html_url", "").trim().ifEmpty { GITHUB_RELEASES_PAGE_URL }
+        val rawHtmlUrl = obj.optString("html_url", "").trim()
+        val htmlUrl = if (isAllowedRepoUrl(rawHtmlUrl)) rawHtmlUrl else GITHUB_RELEASES_PAGE_URL
 
         var apkDownloadUrl = ""
         val assets = obj.optJSONArray("assets")
@@ -858,7 +881,7 @@ object AppUpdateChecker {
           for (i in 0 until assets.length()) {
             val asset = assets.optJSONObject(i) ?: continue
             val browserUrl = asset.optString("browser_download_url", "").trim()
-            if (browserUrl.endsWith(".apk", ignoreCase = true)) {
+            if (browserUrl.endsWith(".apk", ignoreCase = true) && isAllowedRepoUrl(browserUrl)) {
               apkDownloadUrl = browserUrl
               break
             }
@@ -889,26 +912,23 @@ object AppUpdateChecker {
       extractJsonStringField(jsonString, "name")?.trim()?.ifEmpty { "v$cleanVersion" }
         ?: "v$cleanVersion"
     val releaseNotes = extractJsonStringField(jsonString, "body").orEmpty().trim()
-    val htmlUrl =
-      extractJsonStringField(jsonString, "html_url")?.trim()?.ifEmpty { GITHUB_RELEASES_PAGE_URL }
-        ?: GITHUB_RELEASES_PAGE_URL
+    val rawHtmlUrl = extractJsonStringField(jsonString, "html_url")?.trim().orEmpty()
+    val htmlUrl = if (isAllowedRepoUrl(rawHtmlUrl)) rawHtmlUrl else GITHUB_RELEASES_PAGE_URL
 
-    val apkUrl =
+    val rawApkUrl =
       Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"", RegexOption.IGNORE_CASE)
-        .find(jsonString)
-        ?.groupValues
-        ?.getOrNull(1)
-        ?.replace("\\/", "/")
-        ?.trim()
+        .findAll(jsonString)
+        .mapNotNull { it.groupValues.getOrNull(1)?.replace("\\/", "/")?.trim() }
+        .firstOrNull { isAllowedRepoUrl(it) }
         .orEmpty()
 
     return AppUpdateInfo(
       latestVersion = cleanVersion,
       releaseName = releaseName,
       releaseNotes = releaseNotes,
-      downloadUrl = apkUrl.ifEmpty { htmlUrl },
+      downloadUrl = rawApkUrl.ifEmpty { htmlUrl },
       hasUpdate = isNewerVersion(latestTag = rawTag, currentVersion = currentVersion),
-      isDirectApk = apkUrl.isNotEmpty(),
+      isDirectApk = rawApkUrl.isNotEmpty(),
     )
   }
 

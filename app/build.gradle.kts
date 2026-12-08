@@ -13,11 +13,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.mubashertv.news"
+    applicationId = "com.livetv.player"
     minSdk = 24
     targetSdk = 36
-    versionCode = 12
-    versionName = "2.0"
+    versionCode = 13
+    versionName = "2.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

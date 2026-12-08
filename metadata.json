@@ -1,6 +1,6 @@
 {
-  "name": "Mubasher TV",
-  "description": "Arabic Live News IPTV Android & Android TV application featuring a NexTV-inspired OSD, M3U playlists, EPG guide, multilingual localization (English, Arabic, French), and native Media3 ExoPlayer HLS playback.",
+  "name": "LiveTV",
+  "description": "Live News, Sports, Moroccan TV, and France TNT IPTV Android & Android TV player featuring OSD, EPG, DVR, Catchup, multilingual support (Arabic, English, French), and native ExoPlayer playback.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

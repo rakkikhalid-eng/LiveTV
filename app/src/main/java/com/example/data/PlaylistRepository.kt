@@ -367,6 +367,27 @@ class PlaylistRepository(private val context: Context) {
     }
   }
 
+  fun getCatchupSortOrder(): com.example.model.CatchupSortOrder =
+    try {
+      com.example.model.CatchupSortOrder.fromKey(
+        prefs.getString(
+          AppConstants.KEY_CATCHUP_SORT_ORDER,
+          com.example.model.CatchupSortOrder.NEWEST_FIRST.key,
+        )
+      )
+    } catch (t: Throwable) {
+      AppLogger.logError("getCatchupSortOrder", t)
+      com.example.model.CatchupSortOrder.NEWEST_FIRST
+    }
+
+  fun saveCatchupSortOrder(order: com.example.model.CatchupSortOrder) {
+    try {
+      prefs.edit().putString(AppConstants.KEY_CATCHUP_SORT_ORDER, order.key).apply()
+    } catch (t: Throwable) {
+      AppLogger.logError("saveCatchupSortOrder", t)
+    }
+  }
+
   private fun migrateOnAppUpgradeIfNeeded() {
     try {
       val storedVersion = prefs.getInt(AppConstants.KEY_LAST_APP_VERSION_CODE, 0)
@@ -2299,8 +2320,35 @@ class PlaylistRepository(private val context: Context) {
                 category = frCanonical.category,
               )
             } else {
-              when (com.example.player.NewsStreamResolver.canonicalKeyFor(existing)) {
-                com.example.player.NewsStreamResolver.KEY_BBC_ARABIC -> {
+              when {
+                existing.id.equals(com.example.player.FranceTntStreamResolver.KEY_INFOSPORT, ignoreCase = true) ||
+                  existing.epgId.equals("InfosportPlus.fr", ignoreCase = true) -> {
+                  val isFairPlayOrStale =
+                    existing.streamUrl.isBlank() ||
+                      existing.streamUrl.contains("cdn-redge.media", ignoreCase = true) ||
+                      existing.streamUrl.contains("indisponible", ignoreCase = true)
+                  val isStaleBackup =
+                    existing.backupStreamUrl.isBlank() ||
+                      existing.backupStreamUrl.contains("cdn-redge.media", ignoreCase = true)
+                  existing.copy(
+                    streamUrl =
+                      if (isFairPlayOrStale) {
+                        com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PRIMARY
+                      } else {
+                        existing.streamUrl
+                      },
+                    backupStreamUrl =
+                      if (isStaleBackup) {
+                        com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PARATV
+                      } else {
+                        existing.backupStreamUrl
+                      },
+                    category = CATEGORY_SPORTS,
+                  )
+                }
+
+                com.example.player.NewsStreamResolver.canonicalKeyFor(existing) ==
+                  com.example.player.NewsStreamResolver.KEY_BBC_ARABIC -> {
                   val isStaleBbc = com.example.player.NewsStreamResolver.isStaleBbcUrl(existing.streamUrl)
                   existing.copy(
                     streamUrl =
@@ -2316,7 +2364,8 @@ class PlaylistRepository(private val context: Context) {
                   )
                 }
 
-                com.example.player.NewsStreamResolver.KEY_FRANCE24_AR -> {
+                com.example.player.NewsStreamResolver.canonicalKeyFor(existing) ==
+                  com.example.player.NewsStreamResolver.KEY_FRANCE24_AR -> {
                   val isStaleF24 =
                     existing.streamUrl.contains("master_5000.m3u8", ignoreCase = true) ||
                       existing.streamUrl.isBlank()
@@ -2331,6 +2380,29 @@ class PlaylistRepository(private val context: Context) {
                       existing.backupStreamUrl.ifBlank {
                         com.example.player.NewsStreamResolver.FRANCE24_CANONICAL_BACKUP
                       },
+                  )
+                }
+
+                com.example.player.NewsStreamResolver.canonicalKeyFor(existing) ==
+                  com.example.player.NewsStreamResolver.KEY_BEIN_SPORTS_NEWS -> {
+                  val isStaleBein = com.example.player.NewsStreamResolver.isStaleBeinUrl(existing.streamUrl)
+                  val isStaleBeinBackup =
+                    existing.backupStreamUrl.isBlank() ||
+                      com.example.player.NewsStreamResolver.isStaleBeinUrl(existing.backupStreamUrl)
+                  existing.copy(
+                    streamUrl =
+                      if (isStaleBein || existing.streamUrl.isBlank()) {
+                        com.example.player.NewsStreamResolver.BEIN_NEWS_CANONICAL_PRIMARY
+                      } else {
+                        existing.streamUrl
+                      },
+                    backupStreamUrl =
+                      if (isStaleBeinBackup) {
+                        com.example.player.NewsStreamResolver.BEIN_NEWS_CANONICAL_BACKUP
+                      } else {
+                        existing.backupStreamUrl
+                      },
+                    category = CATEGORY_SPORTS,
                   )
                 }
 

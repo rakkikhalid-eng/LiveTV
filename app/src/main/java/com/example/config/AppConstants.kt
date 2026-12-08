@@ -2,7 +2,7 @@ package com.example.config
 
 object AppConstants {
   /**
-   * Built-in default M3U playlist URL for Mubasher TV.
+   * Built-in default M3U playlist URL for LiveTV.
    */
   const val DEFAULT_PLAYLIST_URL =
     "https://gist.githubusercontent.com/rakki29/48dc78847aac15c0d07a38749b38c259/raw/newslive.m3u"
@@ -15,7 +15,7 @@ object AppConstants {
   const val OPTIONAL_XMLTV_EPG_URL = ""
   const val DEFAULT_FRENCH_XMLTV_EPG_URL = "https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz"
 
-  const val PREFS_NAME = "mubasher_tv_prefs"
+  const val PREFS_NAME = "livetv_prefs"
   const val KEY_APP_LANGUAGE = "app_language"
   const val KEY_ACTIVE_PLAYLIST_ID = "active_playlist_id"
   const val KEY_DEFAULT_PLAYLIST_URL_OVERRIDE = "default_playlist_url_override"
@@ -55,6 +55,7 @@ object AppConstants {
   const val KEY_ALJAZEERA360_DISPLAY_NAME = "aljazeera360_display_name"
   const val KEY_ALJAZEERA360_TOKEN = "aljazeera360_token"
   const val KEY_ALJAZEERA360_COOKIES = "aljazeera360_cookies"
+  const val KEY_CATCHUP_SORT_ORDER = "catchup_sort_order"
 
   const val STREAM_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

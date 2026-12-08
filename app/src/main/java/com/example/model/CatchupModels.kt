@@ -58,6 +58,16 @@ data class CatchupShow(
     }
 }
 
+enum class CatchupSortOrder(val key: String) {
+  NEWEST_FIRST("newest_first"),
+  OLDEST_FIRST("oldest_first");
+
+  companion object {
+    fun fromKey(raw: String?): CatchupSortOrder =
+      entries.firstOrNull { it.key.equals(raw?.trim(), ignoreCase = true) } ?: NEWEST_FIRST
+  }
+}
+
 data class CatchupEpisode(
   val id: String,
   val channelId: String,
@@ -65,6 +75,7 @@ data class CatchupEpisode(
   val showTitle: String,
   val title: String,
   val publishedDate: String,
+  val publishedTimestampMs: Long = 0L,
   val durationText: String = "",
   val description: String = "",
   val thumbnailUrl: String = "",

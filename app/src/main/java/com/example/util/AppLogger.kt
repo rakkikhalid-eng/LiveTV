@@ -9,7 +9,7 @@ import java.util.Date
 import java.util.Locale
 
 object AppLogger {
-  private const val TAG = "MubasherTV"
+  private const val TAG = "LiveTV"
   private const val MAX_LINES = 200
 
   private val timeFormat = object : ThreadLocal<SimpleDateFormat>() {
@@ -18,7 +18,7 @@ object AppLogger {
   }
 
   private val buffer = ArrayDeque<String>(MAX_LINES + 1)
-  private val _logs = MutableStateFlow<List<String>>(listOf("[INIT] Mubasher TV ready"))
+  private val _logs = MutableStateFlow<List<String>>(listOf("[INIT] LiveTV ready"))
   val logs: StateFlow<List<String>> = _logs.asStateFlow()
 
   @Synchronized

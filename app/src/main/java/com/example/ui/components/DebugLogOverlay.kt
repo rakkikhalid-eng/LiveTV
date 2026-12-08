@@ -133,7 +133,7 @@ fun DebugLogOverlay(
                 modifier = Modifier.size(20.dp),
               )
               Text(
-                text = "Mubasher TV • Live Debug Console (${logLines.size})",
+                text = "LiveTV • Live Debug Console (${logLines.size})",
                 style = MaterialTheme.typography.titleMedium,
                 color = BroadcastTextPrimary,
                 fontWeight = FontWeight.Bold,

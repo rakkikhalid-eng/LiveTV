@@ -432,7 +432,7 @@ class DvrRecordingService : Service() {
   private fun acquireWakeLock() {
     runCatching {
       val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-      val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MubasherTV::DvrServiceWakeLock")
+      val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LiveTV::DvrServiceWakeLock")
       wl.setReferenceCounted(false)
       wl.acquire(4L * 60L * 60L * 1000L)
       wakeLock = wl

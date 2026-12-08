@@ -68,7 +68,7 @@ class App : Application(), ImageLoaderFactory {
 
         val userAgent =
           if (host.endsWith("wikimedia.org") || host.endsWith("wikipedia.org")) {
-            "MubasherTV/1.0 (https://github.com/rakki29/MubasherTV)"
+            "LiveTV/2.1 (https://github.com/rakki29/LiveTV)"
           } else {
             AppConstants.STREAM_USER_AGENT
           }
@@ -223,6 +223,7 @@ class App : Application(), ImageLoaderFactory {
         val needsAlJazeera360Headers =
           host.endsWith("aljazeera360.com") ||
             host.endsWith("aljazeera.net") ||
+            host.endsWith("onvesper.com") ||
             host.endsWith("getaj.net")
         val needsYoutubeHeaders =
           host.endsWith("youtube.com") ||

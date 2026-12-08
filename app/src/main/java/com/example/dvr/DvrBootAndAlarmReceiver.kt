@@ -33,7 +33,7 @@ class DvrBootAndAlarmReceiver : BroadcastReceiver() {
     val wakeLock =
       runCatching {
         val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MubasherTV::DvrBootReceiverLock")?.apply {
+        pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LiveTV::DvrBootReceiverLock")?.apply {
           setReferenceCounted(false)
           acquire(60_000L)
         }

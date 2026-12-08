@@ -1,4 +1,4 @@
-# Mubasher TV (مباشر تي في)
+# LiveTV
 
 Live News, Moroccan TV (`SNRT Maroc` + `2M` + `Medi1 TV`), and `France TNT` IPTV player for **Android Mobile & Android TV**, built with Kotlin, Jetpack Compose, and Media3 ExoPlayer.
 
@@ -10,5 +10,5 @@ Live News, Moroccan TV (`SNRT Maroc` + `2M` + `Medi1 TV`), and `France TNT` IPTV
 - **Android TV & Mobile Ready:** Supports `LEANBACK_LAUNCHER`, TV Banner (`tv_banner.xml`), `DPAD_UP`/`DPAD_DOWN` zapping, and `DPAD_LEFT`/`DPAD_RIGHT`/`OK` OSD navigation.
 
 ## CI / GitHub Actions
-- **`Build Mubasher TV Debug APK` (`.github/workflows/build_apk.yml`):** Automatically runs unit tests (`testDebugUnitTest`) and builds `MubasherTV-debug.apk` on JDK 21 + Android SDK 36.1 on every push or manual workflow run.
+- **`Build LiveTV Debug APK` (`.github/workflows/build_apk.yml`):** Automatically runs unit tests (`testDebugUnitTest`) and builds `LiveTV-debug.apk` on JDK 21 + Android SDK 36.1 on every push or manual workflow run.
 - **`Sync Direct HLS Playlists` (`.github/workflows/update_links.yml`):** Periodically verifies `channels_source.json` streams and regenerates `playlist.json` and `playlist.m3u`.

@@ -1031,7 +1031,7 @@ class ExampleUnitTest {
       // GitHub API release checks always bypass user proxy
       assertEquals(
         java.net.Proxy.NO_PROXY,
-        DynamicNetworkProxySelector.select(java.net.URI("https://api.github.com/repos/rakki29/MubasherTV/releases/latest"))[0],
+        DynamicNetworkProxySelector.select(java.net.URI("https://api.github.com/repos/rakki29/LiveTV/releases/latest"))[0],
       )
 
       // 3. When proxyFranceTntOnly = false with SOCKS5, non-France channels also use SOCKS proxy
@@ -1097,13 +1097,13 @@ class ExampleUnitTest {
       """
       {
         "tag_name": "v1.2",
-        "name": "Mubasher TV v1.2",
+        "name": "LiveTV v1.2",
         "body": "Bug fixes and TNT improvements",
-        "html_url": "https://github.com/rakki29/MubasherTV/releases/tag/v1.2",
+        "html_url": "https://github.com/rakki29/LiveTV/releases/tag/v1.2",
         "assets": [
           {
-            "name": "MubasherTV-v1.2.apk",
-            "browser_download_url": "https://github.com/rakki29/MubasherTV/releases/download/v1.2/MubasherTV-v1.2.apk"
+            "name": "LiveTV-v1.2.apk",
+            "browser_download_url": "https://github.com/rakki29/LiveTV/releases/download/v1.2/LiveTV-v1.2.apk"
           }
         ]
       }
@@ -1112,7 +1112,7 @@ class ExampleUnitTest {
     assertEquals("1.2", info.latestVersion)
     assertTrue(info.hasUpdate)
     assertEquals(
-      "https://github.com/rakki29/MubasherTV/releases/download/v1.2/MubasherTV-v1.2.apk",
+      "https://github.com/rakki29/LiveTV/releases/download/v1.2/LiveTV-v1.2.apk",
       info.downloadUrl,
     )
   }
@@ -1456,13 +1456,13 @@ class ExampleUnitTest {
       """
       {
         "tag_name": "v1.3",
-        "name": "Mubasher TV 1.3",
+        "name": "LiveTV 1.3",
         "body": "Bug fixes",
-        "html_url": "https://github.com/rakki29/MubasherTV/releases/tag/v1.3",
+        "html_url": "https://github.com/rakki29/LiveTV/releases/tag/v1.3",
         "assets": [
           {
-            "name": "MubasherTV-v1.3.apk",
-            "browser_download_url": "https://github.com/rakki29/MubasherTV/releases/download/v1.3/MubasherTV-v1.3.apk"
+            "name": "LiveTV-v1.3.apk",
+            "browser_download_url": "https://github.com/rakki29/LiveTV/releases/download/v1.3/LiveTV-v1.3.apk"
           }
         ]
       }
@@ -1471,21 +1471,21 @@ class ExampleUnitTest {
     val apkInfo = AppUpdateChecker.parseLatestReleaseJson(withApkJson, "1.2")
     assertTrue(apkInfo.hasUpdate)
     assertTrue(apkInfo.isDirectApk)
-    assertEquals("https://github.com/rakki29/MubasherTV/releases/download/v1.3/MubasherTV-v1.3.apk", apkInfo.downloadUrl)
+    assertEquals("https://github.com/rakki29/LiveTV/releases/download/v1.3/LiveTV-v1.3.apk", apkInfo.downloadUrl)
 
     val withoutApkJson =
       """
       {
         "tag_name": "v1.3",
-        "name": "Mubasher TV 1.3",
-        "html_url": "https://github.com/rakki29/MubasherTV/releases/tag/v1.3",
+        "name": "LiveTV 1.3",
+        "html_url": "https://github.com/rakki29/LiveTV/releases/tag/v1.3",
         "assets": []
       }
       """.trimIndent()
     val htmlInfo = AppUpdateChecker.parseLatestReleaseJson(withoutApkJson, "1.2")
     assertTrue(htmlInfo.hasUpdate)
     assertFalse(htmlInfo.isDirectApk)
-    assertEquals("https://github.com/rakki29/MubasherTV/releases/tag/v1.3", htmlInfo.downloadUrl)
+    assertEquals("https://github.com/rakki29/LiveTV/releases/tag/v1.3", htmlInfo.downloadUrl)
   }
 
   @Test
@@ -1731,13 +1731,13 @@ class ExampleUnitTest {
       [
         {
           "tag_name": "v1.4",
-          "name": "Mubasher TV v1.4",
+          "name": "LiveTV v1.4",
           "draft": false,
-          "html_url": "https://github.com/rakki29/MubasherTV/releases/tag/v1.4",
+          "html_url": "https://github.com/rakki29/LiveTV/releases/tag/v1.4",
           "assets": [
             {
-              "name": "MubasherTV-v1.4.apk",
-              "browser_download_url": "https://github.com/rakki29/MubasherTV/releases/download/v1.4/MubasherTV-v1.4.apk"
+              "name": "LiveTV-v1.4.apk",
+              "browser_download_url": "https://github.com/rakki29/LiveTV/releases/download/v1.4/LiveTV-v1.4.apk"
             }
           ]
         }
@@ -1941,11 +1941,11 @@ class ExampleUnitTest {
       """
       <?xml version="1.0" encoding="UTF-8"?>
       <feed xmlns="http://www.w3.org/2005/Atom">
-        <title>Release notes from MubasherTV</title>
+        <title>Release notes from LiveTV</title>
         <entry>
           <id>tag:github.com,2008:Repository/999/v1.6</id>
-          <link rel="alternate" type="text/html" href="https://github.com/rakki29/MubasherTV/releases/tag/v1.6"/>
-          <title>Mubasher TV v1.6</title>
+          <link rel="alternate" type="text/html" href="https://github.com/rakki29/LiveTV/releases/tag/v1.6"/>
+          <title>LiveTV v1.6</title>
           <content type="html">&lt;p&gt;SNRT EPG and Logo cache.&lt;/p&gt;</content>
         </entry>
       </feed>
@@ -1963,13 +1963,13 @@ class ExampleUnitTest {
     val expandedAssetsHtml =
       """
       <div class="Box">
-        <a href="/rakki29/MubasherTV/releases/download/v1.6/MubasherTV-v1.6.apk" rel="nofollow">
-          <span>MubasherTV-v1.6.apk</span>
+        <a href="/rakki29/LiveTV/releases/download/v1.6/LiveTV-v1.6.apk" rel="nofollow">
+          <span>LiveTV-v1.6.apk</span>
         </a>
       </div>
       """.trimIndent()
     assertEquals(
-      "https://github.com/rakki29/MubasherTV/releases/download/v1.6/MubasherTV-v1.6.apk",
+      "https://github.com/rakki29/LiveTV/releases/download/v1.6/LiveTV-v1.6.apk",
       AppUpdateChecker.extractApkUrlFromExpandedAssetsHtml(expandedAssetsHtml),
     )
 
@@ -1977,7 +1977,7 @@ class ExampleUnitTest {
       """
       <?xml version="1.0" encoding="UTF-8"?>
       <feed xmlns="http://www.w3.org/2005/Atom">
-        <title>Release notes from MubasherTV</title>
+        <title>Release notes from LiveTV</title>
       </feed>
       """.trimIndent()
     val emptyPair = AppUpdateChecker.parseReleasesAtomXml(emptyAtom, currentVersion = "1.5")

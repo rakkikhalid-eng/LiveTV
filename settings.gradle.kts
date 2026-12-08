@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Mubasher TV"
+rootProject.name = "LiveTV"
 
 include(":app")

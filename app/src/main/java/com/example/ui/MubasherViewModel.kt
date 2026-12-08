@@ -25,6 +25,7 @@ import com.example.model.AlJazeera360AccountState
 import com.example.model.CatchupChannelSource
 import com.example.model.CatchupEpisode
 import com.example.model.CatchupShow
+import com.example.model.CatchupSortOrder
 import com.example.model.Channel
 import com.example.model.ChannelEpg
 import com.example.model.DailyRecordingRule
@@ -173,10 +174,12 @@ data class MubasherUiState(
   val isResolvingCatchupEpisode: Boolean = false,
   val resolvingCatchupEpisodeId: String? = null,
   val catchupErrorHint: String? = null,
+  val catchupSortOrder: CatchupSortOrder = CatchupSortOrder.NEWEST_FIRST,
   val playingCatchupEpisode: CatchupEpisode? = null,
   val isCatchupControlsVisible: Boolean = true,
   val alJazeera360AccountState: AlJazeera360AccountState = AlJazeera360AccountState(),
   val isAlJazeeraAccountDialogVisible: Boolean = false,
+  val isAlJazeeraWebViewVisible: Boolean = false,
   val isSigningInAlJazeera: Boolean = false,
   val alJazeeraAccountError: String? = null,
   val focusRequestTarget: OsdFocusTarget = OsdFocusTarget.NONE,
@@ -660,6 +663,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
                 .filter { it.programEndMillis > System.currentTimeMillis() }
             val daily = recordingRepository.getDailyRules()
             val retention = recordingRepository.getRetentionPolicy()
+            val catchupSortOrder = repository.getCatchupSortOrder()
             DvrAlarmScheduler.syncAlarms(appContext)
             StartupInitData(
               snapshot = snap,
@@ -671,6 +675,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
               scheduledRecordings = scheduled,
               dailyRules = daily,
               retentionPolicy = retention,
+              catchupSortOrder = catchupSortOrder,
             )
           }
 
@@ -694,6 +699,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
             scheduledRecordings = initData.scheduledRecordings,
             dailyRules = initData.dailyRules,
             retentionPolicy = initData.retentionPolicy,
+            catchupSortOrder = initData.catchupSortOrder,
             isBottomBarVisible = true,
             isSidebarVisible = false,
             isPlaylistDrawerVisible = false,
@@ -747,6 +753,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
     val scheduledRecordings: List<ScheduledRecording>,
     val dailyRules: List<DailyRecordingRule>,
     val retentionPolicy: RecordingRetentionPolicy,
+    val catchupSortOrder: CatchupSortOrder,
   )
 
   private fun computeChannelEpg(
@@ -2302,6 +2309,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
               channelId = channelId,
               show = show,
               language = lang,
+              sortOrder = _uiState.value.catchupSortOrder,
               forceRefresh = forceRefresh,
             )
           }.getOrElse { err ->
@@ -2520,6 +2528,77 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
     }
   }
 
+  fun openCatchupSettings() {
+    openSettingsScreen(SettingsTab.CATCHUP)
+  }
+
+  fun openAlJazeeraWebViewLogin() {
+    _uiState.update {
+      it.copy(
+        isAlJazeeraWebViewVisible = true,
+        isAlJazeeraAccountDialogVisible = false,
+        alJazeeraAccountError = null,
+      )
+    }
+  }
+
+  fun dismissAlJazeeraWebViewLogin() {
+    _uiState.update {
+      it.copy(isAlJazeeraWebViewVisible = false)
+    }
+  }
+
+  fun saveAlJazeera360WebViewSession(
+    email: String,
+    accessToken: String,
+    cookies: String,
+  ) {
+    val accountState =
+      catchupRepository.saveWebViewSession(
+        email = email,
+        accessToken = accessToken,
+        cookies = cookies,
+      )
+    val strings = AppStringsProvider.forLanguage(_uiState.value.language)
+    _uiState.update {
+      it.copy(
+        alJazeera360AccountState = accountState,
+        isAlJazeeraWebViewVisible = false,
+        isAlJazeeraAccountDialogVisible = false,
+        alJazeeraAccountError = null,
+        catchupErrorHint = null,
+      )
+    }
+    showSafeToast(strings.aj360AccountSignInSuccess)
+    if (_uiState.value.isCatchupScreenVisible &&
+      _uiState.value.selectedCatchupChannelId == CatchupRepository.CHANNEL_ALJAZEERA
+    ) {
+      refreshCatchupCurrent()
+    }
+  }
+
+  fun setCatchupSortOrder(order: CatchupSortOrder) {
+    repository.saveCatchupSortOrder(order)
+    _uiState.update { st ->
+      st.copy(
+        catchupSortOrder = order,
+        catchupEpisodes = CatchupRepository.sortEpisodes(st.catchupEpisodes, order),
+      )
+    }
+    if (_uiState.value.isCatchupScreenVisible) {
+      refreshCatchupCurrent()
+    }
+  }
+
+  fun clearCatchupCache() {
+    catchupRepository.clearCache()
+    val strings = AppStringsProvider.forLanguage(_uiState.value.language)
+    showSafeToast(strings.toastCatchupCacheCleared)
+    if (_uiState.value.isCatchupScreenVisible) {
+      refreshCatchupCurrent()
+    }
+  }
+
   fun signOutAlJazeera360() {
     val accountState = catchupRepository.signOutAlJazeera360()
     _uiState.update {
@@ -2537,6 +2616,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
       state.isExitConfirmVisible -> dismissExitConfirmation()
       state.isDebugLogVisible -> hideDebugLog()
       state.isStartupUpdateDialogVisible -> dismissStartupUpdateDialog()
+      state.isAlJazeeraWebViewVisible -> dismissAlJazeeraWebViewLogin()
       state.activeDialog != OsdDialog.NONE -> closeDialog()
       state.editingSettingsChannel != null -> dismissEditingSettingsChannel()
       state.isSettingsVisible -> closeSettingsScreen()

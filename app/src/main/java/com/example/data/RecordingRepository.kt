@@ -24,7 +24,7 @@ class RecordingRepository(private val context: Context) {
 
   fun recordingsRootDir(): File {
     val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
-    return File(baseDir, "MubasherTV/Recordings").apply { mkdirs() }
+    return File(baseDir, "LiveTV/Recordings").apply { mkdirs() }
   }
 
   fun createTargetFile(

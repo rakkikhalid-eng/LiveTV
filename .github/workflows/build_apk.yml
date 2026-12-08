@@ -1,4 +1,4 @@
-name: Build Mubasher TV Debug APK
+name: Build LiveTV Debug APK
 
 on:
   push:
@@ -120,10 +120,10 @@ jobs:
             gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
           fi
 
-      - name: Prepare MubasherTV-debug.apk artifact
+      - name: Prepare LiveTV-debug.apk artifact
         run: |
           mkdir -p build_artifacts
-          APP_VERSION="$(python3 -c "import re; s=open('app/build.gradle.kts', encoding='utf-8').read(); m=re.search(r'versionName\\s*=\\s*\"([^\"]+)\"', s); print(m.group(1) if m else '1.8')")"
+          APP_VERSION="$(python3 -c "import re; s=open('app/build.gradle.kts', encoding='utf-8').read(); m=re.search(r'versionName\\s*=\\s*\"([^\"]+)\"', s); print(m.group(1) if m else '2.1')")"
           echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
           APK_FILE="$(find app/build/outputs/apk/debug -maxdepth 2 -name '*.apk' ! -name '*-unaligned.apk' | head -n 1)"
           if [ -z "$APK_FILE" ] || [ ! -f "$APK_FILE" ]; then
@@ -136,23 +136,23 @@ jobs:
             echo "Error: Unexpected APK signing certificate $CERT_SHA256 (expected $EXPECTED_CERT)" >&2
             exit 1
           fi
-          cp "$APK_FILE" build_artifacts/MubasherTV-debug.apk
-          cp "$APK_FILE" "build_artifacts/MubasherTV-v${APP_VERSION}.apk"
+          cp "$APK_FILE" build_artifacts/LiveTV-debug.apk
+          cp "$APK_FILE" "build_artifacts/LiveTV-v${APP_VERSION}.apk"
           {
-            echo "### Mubasher TV Debug APK Built"
+            echo "### LiveTV Debug APK Built"
             echo "- **Version:** \`v${APP_VERSION}\`"
             echo "- **Source:** \`${GITHUB_REF_NAME}\` (\`${GITHUB_SHA}\`)"
-            echo "- **Artifact:** \`MubasherTV-v${APP_VERSION}.apk\`"
-            echo "- **Size:** $(du -h build_artifacts/MubasherTV-debug.apk | cut -f1)"
-            echo "- **APK SHA-256:** \`$(sha256sum build_artifacts/MubasherTV-debug.apk | awk '{print $1}')\`"
+            echo "- **Artifact:** \`LiveTV-v${APP_VERSION}.apk\`"
+            echo "- **Size:** $(du -h build_artifacts/LiveTV-debug.apk | cut -f1)"
+            echo "- **APK SHA-256:** \`$(sha256sum build_artifacts/LiveTV-debug.apk | awk '{print $1}')\`"
             echo "- **Signing Cert SHA-256:** \`${CERT_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload MubasherTV-debug.apk
+      - name: Upload LiveTV-debug.apk
         uses: actions/upload-artifact@v4
         with:
-          name: MubasherTV-debug.apk
-          path: build_artifacts/MubasherTV-debug.apk
+          name: LiveTV-debug.apk
+          path: build_artifacts/LiveTV-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -161,13 +161,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
-          name: Mubasher TV v${{ env.APP_VERSION }}
+          name: LiveTV v${{ env.APP_VERSION }}
           draft: false
           prerelease: false
           generate_release_notes: true
           files: |
-            build_artifacts/MubasherTV-v${{ env.APP_VERSION }}.apk
-            build_artifacts/MubasherTV-debug.apk
+            build_artifacts/LiveTV-v${{ env.APP_VERSION }}.apk
+            build_artifacts/LiveTV-debug.apk
 
       - name: Upload unit test report on failure
         if: failure()

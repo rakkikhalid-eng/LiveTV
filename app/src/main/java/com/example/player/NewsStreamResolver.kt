@@ -34,8 +34,10 @@ object NewsStreamResolver {
   const val FRANCE24_AR_LIVE_PAGE =
     "https://www.france24.com/ar/%D8%A7%D9%84%D8%A8%D8%AB-%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B4%D8%B1"
   private const val FRANCE24_AR_LIVE_ALT = "https://www.france24.com/ar/live"
-  const val BEIN_NEWS_LIVE_PAGE = "https://www.beinsports.com/ar-mena/bein-sports-news"
-  private const val BEIN_NEWS_YOUTUBE_LIVE = "https://www.youtube.com/@beINSPORTSNews/live"
+  const val BEIN_NEWS_LIVE_PAGE = "https://www.beinsports.com/ar-mena"
+  private const val BEIN_NEWS_YOUTUBE_LIVE = "https://www.youtube.com/@beINSPORTS/live"
+  private const val BEIN_NEWS_YOUTUBE_SEARCH =
+    "https://www.youtube.com/results?search_query=beIN+SPORTS+%D8%A7%D9%84%D8%A5%D8%AE%D8%A8%D8%A7%D8%B1%D9%8A%D8%A9+%D8%A8%D8%AB+%D9%85%D8%A8%D8%A7%D8%B4%D8%B1&sp=EgJAAQ%253D%253D"
 
   const val BBC_CANONICAL_PRIMARY =
     "https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_arabic_tv/pc_hd_abr_v2.m3u8"
@@ -48,9 +50,9 @@ object NewsStreamResolver {
     "https://cdn.france24.com/hls/live/2037222/F24_AR_HI_HLS/master.m3u8"
 
   const val BEIN_NEWS_CANONICAL_PRIMARY =
-    "https://live.kwikmotion.com/beinsportsnewslive/beinsportsnews.smil/playlist.m3u8"
+    "https://tvsen6.aynaott.com/beinsports/index.m3u8"
   const val BEIN_NEWS_CANONICAL_BACKUP =
-    "https://live.kwikmotion.com/beinsportsnewslive/beinsportsnews.smil/chunklist.m3u8"
+    "https://bein-xtra-bein.amagi.tv/playlist.m3u8"
 
   private const val IPTV_ORG_ARA_M3U_URL = "https://iptv-org.github.io/iptv/languages/ara.m3u"
   private const val IPTV_ORG_NEWS_M3U_URL = "https://iptv-org.github.io/iptv/categories/news.m3u"
@@ -88,6 +90,7 @@ object NewsStreamResolver {
     listOf(
       BEIN_NEWS_CANONICAL_PRIMARY,
       BEIN_NEWS_CANONICAL_BACKUP,
+      "https://bein-sports-en-xtra.amagi.tv/playlist.m3u8",
     )
 
   private val M3U8_REGEX =
@@ -506,12 +509,16 @@ object NewsStreamResolver {
         }
 
         KEY_BEIN_SPORTS_NEWS -> {
-          withTimeoutOrNull(5_500L) {
+          withTimeoutOrNull(6_000L) {
             gatherBeinNewsCandidates(probeClient)
           }?.forEach { candidates.add(it) }
-          if (configuredPrimary.isNotBlank()) candidates.add(configuredPrimary)
+          if (configuredPrimary.isNotBlank() && !isStaleBeinUrl(configuredPrimary)) {
+            candidates.add(configuredPrimary)
+          }
           BEIN_NEWS_FALLBACK_CANDIDATES.forEach { candidates.add(it) }
-          if (configuredBackup.isNotBlank()) candidates.add(configuredBackup)
+          if (configuredBackup.isNotBlank() && !isStaleBeinUrl(configuredBackup)) {
+            candidates.add(configuredBackup)
+          }
         }
       }
 
@@ -604,15 +611,19 @@ object NewsStreamResolver {
                 }
 
                 KEY_BEIN_SPORTS_NEWS -> {
-                  withTimeoutOrNull(5_000L) { gatherBeinNewsCandidates(probeClient) }
+                  withTimeoutOrNull(5_500L) { gatherBeinNewsCandidates(probeClient) }
                     ?.forEach { candidates.add(it) }
-                  byKey[key]?.streamUrl?.takeIf { it.isNotBlank() }?.let { candidates.add(it) }
+                  byKey[key]?.streamUrl?.takeIf { it.isNotBlank() && !isStaleBeinUrl(it) }?.let {
+                    candidates.add(it)
+                  }
                   BEIN_NEWS_FALLBACK_CANDIDATES.forEach { candidates.add(it) }
                 }
               }
 
               m3uMap[key]?.forEach { candidates.add(it) }
-              byKey[key]?.backupStreamUrl?.takeIf { it.isNotBlank() }?.let { candidates.add(it) }
+              byKey[key]?.backupStreamUrl?.takeIf { it.isNotBlank() && !isStaleBeinUrl(it) }?.let {
+                candidates.add(it)
+              }
 
               val verified = probeCandidateList(candidates.toList(), probeClient)
               if (verified != null) {
@@ -633,6 +644,9 @@ object NewsStreamResolver {
   fun isStaleBbcUrl(url: String): Boolean =
     url.contains("x=3/i=urn:bbc:pips:service:bbc_arabic_tv", ignoreCase = true) ||
       url.contains("b=5070016/main.m3u8", ignoreCase = true)
+
+  fun isStaleBeinUrl(url: String): Boolean =
+    url.contains("kwikmotion.com/beinsportsnewslive", ignoreCase = true)
 
   private fun gatherBbcCandidates(client: OkHttpClient): List<String> {
     val found = LinkedHashSet<String>()
@@ -715,6 +729,29 @@ object NewsStreamResolver {
     return found.toList()
   }
 
+  internal fun resolveYoutubeLiveFromQueries(
+    channelUrls: List<String>,
+    client: OkHttpClient,
+  ): List<String> {
+    val found = LinkedHashSet<String>()
+    for (url in channelUrls) {
+      val ytHtml = fetchTextUrl(url = url, client = client, referer = "https://www.youtube.com/") ?: continue
+      extractYoutubeHlsUrlsFromHtml(ytHtml).forEach { found.add(it) }
+      val vidIds =
+        (Regex(""""videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"""").findAll(ytHtml) +
+          Regex("""watch\?v=([a-zA-Z0-9_-]{11})""").findAll(ytHtml))
+          .mapNotNull { it.groupValues.getOrNull(1) }
+          .distinct()
+          .take(2)
+          .toList()
+      for (vidId in vidIds) {
+        fetchYoutubeLiveHlsViaInnertube(vidId, client)?.let { found.add(it) }
+      }
+      if (found.isNotEmpty()) break
+    }
+    return found.toList()
+  }
+
   private fun gatherBeinNewsCandidates(client: OkHttpClient): List<String> {
     val found = LinkedHashSet<String>()
     val pageHtml =
@@ -727,7 +764,7 @@ object NewsStreamResolver {
       val unescaped = unescapeHtmlAndJson(pageHtml)
       M3U8_REGEX.findAll(unescaped).forEach { m ->
         val u = cleanUrl(m.value)
-        if (!u.contains("radio", ignoreCase = true)) found.add(u)
+        if (!u.contains("radio", ignoreCase = true) && !isStaleBeinUrl(u)) found.add(u)
       }
       DAILYMOTION_ID_REGEX.findAll(unescaped).take(2).forEach { m ->
         val dmId = m.groupValues[1].trim()
@@ -743,47 +780,44 @@ object NewsStreamResolver {
       }
     }
 
-    // Official beIN Sports News YouTube live stream extraction (resilient fallback when Kwikmotion is down)
-    val ytHtml =
-      fetchTextUrl(
-        url = BEIN_NEWS_YOUTUBE_LIVE,
-        client = client,
-        referer = "https://www.youtube.com/",
-      )
-    if (!ytHtml.isNullOrBlank()) {
-      extractYoutubeHlsUrlsFromHtml(ytHtml).forEach { found.add(it) }
-      val vidIdMatch =
-        Regex(""""videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"""").find(ytHtml)
-          ?: Regex("""watch\?v=([a-zA-Z0-9_-]{11})""").find(ytHtml)
-      val vidId = vidIdMatch?.groupValues?.get(1)
-      if (!vidId.isNullOrBlank() && found.none { it.contains("manifest.googlevideo.com") }) {
-        fetchYoutubeLiveHlsViaInnertube(vidId, client)?.let { found.add(it) }
-      }
-    }
+    // Official beIN Sports YouTube live channel + Arabic Live Search via Innertube HLS
+    resolveYoutubeLiveFromQueries(
+      channelUrls = listOf(BEIN_NEWS_YOUTUBE_LIVE, BEIN_NEWS_YOUTUBE_SEARCH),
+      client = client,
+    ).forEach { found.add(it) }
+
     return found.toList()
   }
 
   private fun fetchYoutubeLiveHlsViaInnertube(videoId: String, client: OkHttpClient): String? {
-    return try {
-      val payload =
-        """{"context":{"client":{"clientName":"IOS","clientVersion":"19.45.4","deviceMake":"Apple","deviceModel":"iPhone16,2","osName":"iPhone","osVersion":"18.1.0","hl":"ar","gl":"QA"}},"videoId":"$videoId"}"""
-      val body = okhttp3.RequestBody.create(null, payload.toByteArray(Charsets.UTF_8))
-      val req =
-        Request.Builder()
-          .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-          .post(body)
-          .header("User-Agent", "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)")
-          .header("Content-Type", "application/json")
-          .header("Origin", "https://www.youtube.com")
-          .build()
-      client.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) return null
-        val text = resp.body?.string().orEmpty()
-        extractYoutubeHlsUrlsFromHtml(text).firstOrNull()
-      }
-    } catch (_: Throwable) {
-      null
+    val clients =
+      listOf(
+        """{"context":{"client":{"clientName":"IOS","clientVersion":"19.45.4","deviceMake":"Apple","deviceModel":"iPhone16,2","osName":"iPhone","osVersion":"18.1.0","hl":"ar","gl":"QA"}},"videoId":"$videoId"}""" to
+          "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)",
+        """{"context":{"client":{"clientName":"ANDROID_VR","clientVersion":"1.60.19","deviceMake":"Oculus","deviceModel":"Quest 3","osName":"Android","osVersion":"12L","hl":"ar","gl":"QA"}},"videoId":"$videoId"}""" to
+          "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; Quest 3)",
+      )
+    for ((payload, ua) in clients) {
+      val url =
+        runCatching {
+          val body = okhttp3.RequestBody.create(null, payload.toByteArray(Charsets.UTF_8))
+          val req =
+            Request.Builder()
+              .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+              .post(body)
+              .header("User-Agent", ua)
+              .header("Content-Type", "application/json")
+              .header("Origin", "https://www.youtube.com")
+              .build()
+          client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching null
+            val text = resp.body?.string().orEmpty()
+            extractYoutubeHlsUrlsFromHtml(text).firstOrNull()
+          }
+        }.getOrNull()
+      if (!url.isNullOrBlank()) return url
     }
+    return null
   }
 
   private fun fetchCommunityNewsM3uCached(
@@ -861,7 +895,7 @@ object NewsStreamResolver {
           return false
         }
         val body = resp.body?.string().orEmpty()
-        if (!body.contains("#EXTM3U", ignoreCase = true)) {
+        if (!FranceTntStreamResolver.isClearPlayableHlsManifest(body)) {
           return false
         }
 
@@ -880,11 +914,16 @@ object NewsStreamResolver {
                 return false
               }
               val childBody = childResp.body?.string().orEmpty()
-              return childBody.contains("#EXTM3U", ignoreCase = true)
+              return FranceTntStreamResolver.isClearPlayableHlsManifest(childBody) &&
+                (childBody.contains("#EXTINF", ignoreCase = true) ||
+                  childBody.contains("#EXT-X-TARGETDURATION", ignoreCase = true) ||
+                  childBody.contains("#EXT-X-STREAM-INF", ignoreCase = true))
             }
           }
         }
-        true
+        body.contains("#EXTINF", ignoreCase = true) ||
+          body.contains("#EXT-X-TARGETDURATION", ignoreCase = true) ||
+          body.contains("#EXT-X-STREAM-INF", ignoreCase = true)
       }
     } catch (t: Throwable) {
       AppLogger.log("News probe failed (${manifestUrl.substringBefore("?")}): ${t.message}")

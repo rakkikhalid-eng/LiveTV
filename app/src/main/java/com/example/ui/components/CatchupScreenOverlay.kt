@@ -133,6 +133,8 @@ fun CatchupScreenOverlay(
   onDismissAccountDialog: () -> Unit,
   onSignInAlJazeera360: (email: String, password: String, manualToken: String) -> Unit,
   onSignOutAlJazeera360: () -> Unit,
+  onOpenCatchupSettings: () -> Unit = {},
+  onOpenWebViewLogin: () -> Unit = {},
   onClose: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -201,6 +203,12 @@ fun CatchupScreenOverlay(
             overflow = TextOverflow.Ellipsis,
           )
         }
+        CatchupActionPill(
+          label = strings.catchupOpenSettingsButton,
+          iconVector = Icons.Rounded.Settings,
+          onClick = onOpenCatchupSettings,
+          testTag = "catchup_open_settings_button",
+        )
         CatchupActionPill(
           label = strings.catchupRefreshButton,
           iconVector = Icons.Rounded.Refresh,
@@ -387,6 +395,7 @@ fun CatchupScreenOverlay(
         errorMessage = accountErrorMessage,
         onSignIn = onSignInAlJazeera360,
         onSignOut = onSignOutAlJazeera360,
+        onOpenWebViewLogin = onOpenWebViewLogin,
         onDismiss = onDismissAccountDialog,
       )
     }
@@ -763,20 +772,43 @@ private fun CatchupEpisodeRow(
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
-        val metaLine =
-          listOfNotNull(
-            episode.showTitle.takeIf { it.isNotBlank() },
-            episode.publishedDate.takeIf { it.isNotBlank() },
-            episode.durationText.takeIf { it.isNotBlank() },
-          ).joinToString(" • ")
-        if (metaLine.isNotBlank()) {
-          Text(
-            text = metaLine,
-            style = MaterialTheme.typography.labelSmall,
-            color = BroadcastAmber,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
+        if (episode.publishedDate.isNotBlank() || episode.showTitle.isNotBlank() || episode.durationText.isNotBlank()) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            if (episode.publishedDate.isNotBlank()) {
+              Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = BroadcastAmber.copy(alpha = 0.18f),
+                border = BorderStroke(1.dp, BroadcastAmber.copy(alpha = 0.45f)),
+              ) {
+                Text(
+                  text = episode.publishedDate,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = BroadcastAmber,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+              }
+            }
+            val secondaryMeta =
+              listOfNotNull(
+                episode.showTitle.takeIf { it.isNotBlank() },
+                episode.durationText.takeIf { it.isNotBlank() },
+              ).joinToString(" • ")
+            if (secondaryMeta.isNotBlank()) {
+              Text(
+                text = secondaryMeta,
+                style = MaterialTheme.typography.labelSmall,
+                color = BroadcastTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
         }
         if (episode.description.isNotBlank()) {
           Text(
@@ -859,6 +891,7 @@ private fun AlJazeera360AccountDialog(
   errorMessage: String?,
   onSignIn: (email: String, password: String, manualToken: String) -> Unit,
   onSignOut: () -> Unit,
+  onOpenWebViewLogin: () -> Unit,
   onDismiss: () -> Unit,
 ) {
   val strings = LocalAppStrings.current
@@ -986,6 +1019,30 @@ private fun AlJazeera360AccountDialog(
         modifier = Modifier.fillMaxWidth().testTag("aj360_token_input"),
       )
 
+      Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = BroadcastSurfaceElevated,
+        border = BorderStroke(1.dp, BroadcastBorder),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Text(
+            text = strings.aj360CookiesGuideTitle,
+            style = MaterialTheme.typography.labelMedium,
+            color = BroadcastAmber,
+            fontWeight = FontWeight.Bold,
+          )
+          Text(
+            text = strings.aj360CookiesGuideBody,
+            style = MaterialTheme.typography.labelSmall,
+            color = BroadcastTextSecondary,
+          )
+        }
+      }
+
       if (!errorMessage.isNullOrBlank()) {
         Text(
           text = errorMessage,
@@ -995,6 +1052,29 @@ private fun AlJazeera360AccountDialog(
       }
 
       HorizontalDivider(color = BroadcastBorder)
+
+      Surface(
+        onClick = onOpenWebViewLogin,
+        shape = RoundedCornerShape(10.dp),
+        color = BroadcastAmber,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .testTag("aj360_dialog_webview_button"),
+      ) {
+        Box(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = strings.aj360WebViewSignInButton,
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.Black,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
 
       Row(
         modifier = Modifier.fillMaxWidth(),
