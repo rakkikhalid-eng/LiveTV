@@ -66,11 +66,13 @@ class App : Application(), ImageLoaderFactory {
         val finalUrl = proxiedUrlStr.toHttpUrlOrNull() ?: tokenInjectedUrl
         val isProxied = finalUrl.host != tokenInjectedUrl.host
 
+        val explicitUa = original.header("User-Agent")?.trim().orEmpty()
         val userAgent =
-          if (host.endsWith("wikimedia.org") || host.endsWith("wikipedia.org")) {
-            "LiveTV/2.1 (https://github.com/rakki29/LiveTV)"
-          } else {
-            AppConstants.STREAM_USER_AGENT
+          when {
+            explicitUa.isNotEmpty() -> explicitUa
+            host.endsWith("wikimedia.org") || host.endsWith("wikipedia.org") ->
+              "LiveTV/2.2 (https://github.com/rakki.khalid/LiveTV)"
+            else -> AppConstants.STREAM_USER_AGENT
           }
 
         val isFrenchRequest =

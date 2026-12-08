@@ -633,6 +633,7 @@ class MubasherPlayerManager(
                 return@launch
               }
               if (resolved != null) {
+                activeCatchupHeaders = resolved.customHeaders
                 resolvedPrimaryUrl = resolved.primaryUrl.ifBlank { targetUrl }
                 resolvedBackupUrl =
                   resolved.fallbackUrl
@@ -673,6 +674,7 @@ class MubasherPlayerManager(
                 return@launch
               }
               if (resolved != null) {
+                activeCatchupHeaders = resolved.customHeaders
                 resolvedPrimaryUrl = resolved.primaryUrl.ifBlank { targetUrl }
                 resolvedBackupUrl =
                   resolved.fallbackUrl

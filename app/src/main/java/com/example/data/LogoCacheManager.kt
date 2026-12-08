@@ -266,7 +266,7 @@ object LogoCacheManager {
       val host = runCatching { java.net.URI(logoUrl).host.orEmpty().lowercase(Locale.US) }.getOrDefault("")
       val ua =
         if (host.endsWith("wikimedia.org") || host.endsWith("wikipedia.org")) {
-          "LiveTV/2.1 (https://github.com/rakki29/LiveTV)"
+          "LiveTV/2.2 (https://github.com/rakki.khalid/LiveTV)"
         } else {
           AppConstants.STREAM_USER_AGENT
         }

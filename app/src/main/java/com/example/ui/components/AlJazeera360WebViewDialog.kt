@@ -1,9 +1,13 @@
 package com.example.ui.components
 
 import android.annotation.SuppressLint
+import android.net.http.SslError
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -28,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,10 +55,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.config.AppConstants
+import com.example.data.CatchupRepository
 import com.example.i18n.LocalAppStrings
 import com.example.ui.theme.BroadcastAmber
 import com.example.ui.theme.BroadcastBackground
 import com.example.ui.theme.BroadcastBorder
+import com.example.ui.theme.BroadcastCrimson
 import com.example.ui.theme.BroadcastEmerald
 import com.example.ui.theme.BroadcastSurface
 import com.example.ui.theme.BroadcastSurfaceElevated
@@ -75,8 +83,72 @@ fun AlJazeera360WebViewDialog(
   val strings = LocalAppStrings.current
   var loadProgress by remember { mutableIntStateOf(0) }
   var currentUrl by remember { mutableStateOf(AJ360_LOGIN_URL) }
+  var webViewError by remember { mutableStateOf<String?>(null) }
+  var statusWarning by remember { mutableStateOf<String?>(null) }
   var webViewRef by remember { mutableStateOf<WebView?>(null) }
   var sessionSubmitted by remember { mutableStateOf(false) }
+
+  fun injectAuthInterceptor(webView: WebView?) {
+    if (webView == null) return
+    val hookJs =
+      """
+      (function() {
+        try {
+          if (window.__liveTvHooked) return;
+          window.__liveTvHooked = true;
+          window.__liveTvAjToken = window.__liveTvAjToken || '';
+          window.__liveTvAjEmail = window.__liveTvAjEmail || '';
+          function scanObj(obj) {
+            if (!obj || typeof obj !== 'object') return;
+            var t = obj.authorisationToken || obj.authorizationToken || obj.accessToken || obj.access_token || obj.token || obj.jwt || '';
+            if (typeof t === 'string' && t.length > 16) window.__liveTvAjToken = t;
+            var u = obj.email || (obj.user && obj.user.email) || '';
+            if (typeof u === 'string' && u.indexOf('@') > 0) window.__liveTvAjEmail = u;
+            if (obj.data && typeof obj.data === 'object') scanObj(obj.data);
+          }
+          if (window.fetch) {
+            var origFetch = window.fetch;
+            window.fetch = function() {
+              var opts = arguments[1];
+              if (opts && opts.headers) {
+                var auth = opts.headers.Authorization || opts.headers.authorization || '';
+                if (typeof auth === 'string' && auth.length > 16) {
+                  window.__liveTvAjToken = auth.replace(/^Bearer\s+/i, '');
+                }
+              }
+              return origFetch.apply(this, arguments).then(function(resp) {
+                try {
+                  resp.clone().json().then(scanObj).catch(function(){});
+                } catch (e) {}
+                return resp;
+              });
+            };
+          }
+          if (window.XMLHttpRequest) {
+            var origSend = XMLHttpRequest.prototype.send;
+            var origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+            XMLHttpRequest.prototype.setRequestHeader = function(k, v) {
+              if (String(k).toLowerCase() === 'authorization' && typeof v === 'string' && v.length > 16) {
+                window.__liveTvAjToken = v.replace(/^Bearer\s+/i, '');
+              }
+              return origSetHeader.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.send = function() {
+              this.addEventListener('load', function() {
+                try {
+                  if (this.responseText && this.responseText.indexOf('{') === 0) {
+                    scanObj(JSON.parse(this.responseText));
+                  }
+                } catch (e) {}
+              });
+              return origSend.apply(this, arguments);
+            };
+          }
+        } catch (e) {}
+      })();
+      """.trimIndent()
+    webView.evaluateJavascript(hookJs, null)
+  }
 
   fun extractAndSubmitSession(
     webView: WebView?,
@@ -84,10 +156,12 @@ fun AlJazeera360WebViewDialog(
   ) {
     if (webView == null || (autoOnly && sessionSubmitted)) return
     val cookieManager = CookieManager.getInstance()
+    cookieManager.flush()
     val rawCookies =
       listOfNotNull(
         cookieManager.getCookie("https://www.aljazeera360.com"),
         cookieManager.getCookie("https://aljazeera360.com"),
+        cookieManager.getCookie("https://id.aljazeera.net"),
         cookieManager.getCookie(currentUrl),
       ).filter { it.isNotBlank() }.distinct().joinToString("; ")
 
@@ -95,23 +169,45 @@ fun AlJazeera360WebViewDialog(
       """
       (function() {
         try {
-          var token = localStorage.getItem('dice:authToken') ||
+          var token = window.__liveTvAjToken ||
+            localStorage.getItem('dice:authToken') ||
             localStorage.getItem('authToken') ||
             localStorage.getItem('authorisationToken') ||
             localStorage.getItem('accessToken') ||
-            localStorage.getItem('token') || '';
-          var userRaw = localStorage.getItem('dice:user') || localStorage.getItem('user') || '';
-          var email = '';
-          if (userRaw) {
-            try {
-              var u = JSON.parse(userRaw);
-              email = u.email || u.username || u.name || '';
-            } catch (e) {}
+            localStorage.getItem('token') ||
+            sessionStorage.getItem('dice:authToken') ||
+            sessionStorage.getItem('authorisationToken') ||
+            sessionStorage.getItem('accessToken') || '';
+          var email = window.__liveTvAjEmail || '';
+          function checkStorage(store) {
+            if (!store) return;
+            for (var i = 0; i < store.length; i++) {
+              var k = store.key(i);
+              var v = store.getItem(k) || '';
+              if (!token && (/token|auth|jwt|session|dice|vesper/i.test(k) || /^eyJ[A-Za-z0-9_-]{10,}\./.test(v))) {
+                if (/^eyJ[A-Za-z0-9_-]{10,}\./.test(v)) {
+                  token = v;
+                } else if (v.indexOf('{') === 0) {
+                  try {
+                    var o = JSON.parse(v);
+                    var cand = o.authorisationToken || o.authorizationToken || o.accessToken || o.access_token || o.token || '';
+                    if (typeof cand === 'string' && cand.length > 16) token = cand;
+                    var u = o.email || (o.user && o.user.email) || '';
+                    if (!email && typeof u === 'string' && u.indexOf('@') > 0) email = u;
+                  } catch (e) {}
+                }
+              }
+              if (!email && v.indexOf('@') > 0 && v.indexOf('{') === 0) {
+                try {
+                  var uo = JSON.parse(v);
+                  var ue = uo.email || (uo.user && uo.user.email) || '';
+                  if (typeof ue === 'string' && ue.indexOf('@') > 0) email = ue;
+                } catch (e) {}
+              }
+            }
           }
-          if (!email) {
-            var emailEl = document.querySelector('input[type="email"]');
-            if (emailEl && emailEl.value) email = emailEl.value;
-          }
+          checkStorage(localStorage);
+          checkStorage(sessionStorage);
           return JSON.stringify({ token: token, email: email });
         } catch (err) {
           return JSON.stringify({ token: '', email: '' });
@@ -136,15 +232,14 @@ fun AlJazeera360WebViewDialog(
           ?.takeUnless { it.equals("null", ignoreCase = true) || it.equals("undefined", ignoreCase = true) }
           .orEmpty()
       val email = parsed?.optString("email", "")?.trim().orEmpty()
+      val hasAuthCookies = CatchupRepository.hasAuthenticatedCookie(rawCookies)
 
-      val hasAuthCookies =
-        rawCookies.contains("session", ignoreCase = true) ||
-          rawCookies.contains("token", ignoreCase = true) ||
-          rawCookies.contains("auth", ignoreCase = true)
-
-      if (token.isNotBlank() || (!autoOnly && (hasAuthCookies || rawCookies.isNotBlank()))) {
+      if (token.isNotBlank() || hasAuthCookies) {
+        statusWarning = null
         sessionSubmitted = true
         onSessionCaptured(email, token, rawCookies)
+      } else if (!autoOnly) {
+        statusWarning = strings.aj360WebViewNotSignedIn
       }
     }
   }
@@ -198,7 +293,7 @@ fun AlJazeera360WebViewDialog(
             .background(BroadcastSurfaceElevated)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Column(modifier = Modifier.weight(1f)) {
           Text(
@@ -210,12 +305,41 @@ fun AlJazeera360WebViewDialog(
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = strings.aj360WebViewDialogHint,
+            text = webViewError ?: statusWarning ?: strings.aj360WebViewDialogHint,
             style = MaterialTheme.typography.labelSmall,
-            color = BroadcastTextSecondary,
+            color = if (webViewError != null || statusWarning != null) BroadcastAmber else BroadcastTextSecondary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
+        }
+
+        Surface(
+          onClick = {
+            webViewError = null
+            statusWarning = null
+            val target = currentUrl.ifBlank { AJ360_LOGIN_URL }
+            webViewRef?.loadUrl(target)
+          },
+          shape = RoundedCornerShape(10.dp),
+          color = BroadcastSurface,
+          border = BorderStroke(1.dp, BroadcastBorder),
+          modifier =
+            Modifier
+              .minimumInteractiveComponentSize()
+              .testTag("aj360_webview_refresh_btn"),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Refresh,
+              contentDescription = strings.catchupRefreshButton,
+              tint = Color.White,
+              modifier = Modifier.size(18.dp),
+            )
+          }
         }
 
         Surface(
@@ -286,6 +410,24 @@ fun AlJazeera360WebViewDialog(
         )
       }
 
+      if (webViewError != null) {
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .background(BroadcastCrimson.copy(alpha = 0.2f))
+              .padding(horizontal = 14.dp, vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = webViewError.orEmpty(),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            maxLines = 2,
+          )
+        }
+      }
+
       AndroidView(
         factory = { ctx ->
           WebView(ctx).apply {
@@ -295,6 +437,9 @@ fun AlJazeera360WebViewDialog(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
               )
+            isFocusable = true
+            isFocusableInTouchMode = true
+            requestFocus()
             CookieManager.getInstance().apply {
               setAcceptCookie(true)
               setAcceptThirdPartyCookies(currentWebView, true)
@@ -305,7 +450,17 @@ fun AlJazeera360WebViewDialog(
               databaseEnabled = true
               loadWithOverviewMode = true
               useWideViewPort = true
+              javaScriptCanOpenWindowsAutomatically = true
+              setSupportMultipleWindows(false)
               mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+              val systemUa =
+                runCatching { WebSettings.getDefaultUserAgent(ctx) }.getOrDefault("")
+              val cleanUa =
+                systemUa
+                  .replace(Regex(""";\s*wv\b""", RegexOption.IGNORE_CASE), "")
+                  .trim()
+                  .ifBlank { AppConstants.STREAM_USER_AGENT }
+              userAgentString = cleanUa
             }
             webChromeClient =
               object : WebChromeClient() {
@@ -315,9 +470,39 @@ fun AlJazeera360WebViewDialog(
               }
             webViewClient =
               object : WebViewClient() {
+                override fun onPageStarted(
+                  view: WebView?,
+                  url: String?,
+                  favicon: android.graphics.Bitmap?,
+                ) {
+                  webViewError = null
+                  if (!url.isNullOrBlank()) currentUrl = url
+                  injectAuthInterceptor(view)
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                   if (!url.isNullOrBlank()) currentUrl = url
+                  injectAuthInterceptor(view)
                   extractAndSubmitSession(view, autoOnly = true)
+                }
+
+                override fun onReceivedError(
+                  view: WebView?,
+                  request: WebResourceRequest?,
+                  error: WebResourceError?,
+                ) {
+                  if (request?.isForMainFrame == true) {
+                    webViewError = "WebView error (${error?.errorCode}): ${error?.description}"
+                  }
+                }
+
+                override fun onReceivedSslError(
+                  view: WebView?,
+                  handler: SslErrorHandler?,
+                  error: SslError?,
+                ) {
+                  webViewError = "SSL certificate error on Al Jazeera 360"
+                  handler?.cancel()
                 }
               }
             webViewRef = this

@@ -218,11 +218,13 @@ class CatchupAndSportsTest {
   }
 
   @Test
-  fun `liveTv update checker strictly allows only rakki29 LiveTV urls`() {
-    assertTrue(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki29/LiveTV/releases/download/v2.1/LiveTV-v2.1.apk"))
-    assertTrue(AppUpdateChecker.isAllowedRepoUrl("https://api.github.com/repos/rakki29/LiveTV/releases/latest"))
-    assertFalse(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki29/MubasherTV/releases/download/v2.0/app.apk"))
-    assertFalse(AppUpdateChecker.isAllowedRepoUrl("http://github.com/rakki29/LiveTV/releases/latest"))
+  fun `liveTv update checker strictly allows only rakki khalid LiveTV urls`() {
+    assertTrue(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki.khalid/LiveTV/releases/download/v2.2/LiveTV-v2.2.apk"))
+    assertTrue(AppUpdateChecker.isAllowedRepoUrl("https://api.github.com/repos/rakki.khalid/LiveTV/releases/latest"))
+    assertTrue(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki-khalid/LiveTV/releases/latest"))
+    assertFalse(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki29/LiveTV/releases/download/v2.1/LiveTV-v2.1.apk"))
+    assertFalse(AppUpdateChecker.isAllowedRepoUrl("https://github.com/rakki.khalid/MubasherTV/releases/download/v2.0/app.apk"))
+    assertFalse(AppUpdateChecker.isAllowedRepoUrl("http://github.com/rakki.khalid/LiveTV/releases/latest"))
     assertFalse(AppUpdateChecker.isAllowedRepoUrl("https://evil.example.com/LiveTV.apk"))
   }
 
@@ -341,5 +343,111 @@ class CatchupAndSportsTest {
     val outBein = migrated.channels.first { it.id == "sports_bein_news" }
     assertFalse(outInfosport.streamUrl.contains("cdn-redge.media", ignoreCase = true))
     assertEquals(NewsStreamResolver.BEIN_NEWS_CANONICAL_PRIMARY, outBein.streamUrl)
+
+    assertTrue(NewsStreamResolver.isStaleBeinUrl("https://tvsen6.aynaott.com/beinsports/index.m3u8"))
+    assertTrue(NewsStreamResolver.isStaleBeinUrl("https://bein-xtra-bein.amagi.tv/playlist.m3u8"))
+    assertFalse(NewsStreamResolver.isStaleBeinUrl(NewsStreamResolver.BEIN_NEWS_CANONICAL_PRIMARY))
+
+    val migratedAyna =
+      PlaylistRepository.ensureBuiltInSnrtChannels(
+        PlaylistData(
+          updatedAt = "12:00",
+          epgUrl = "",
+          channels = listOf(staleBein.copy(streamUrl = "https://tvsen6.aynaott.com/beinsports/index.m3u8")),
+        )
+      )
+    assertEquals(
+      NewsStreamResolver.BEIN_NEWS_CANONICAL_PRIMARY,
+      migratedAyna.channels.first { it.id == "sports_bein_news" }.streamUrl,
+    )
+  }
+
+  @Test
+  fun `aj360 rejects guest cloudflare cookies and placeholder session while accepting jwt email and vesper config`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val store = AlJazeera360AccountStore(context)
+    store.clear()
+    val repo = CatchupRepository(context, client = okhttp3.OkHttpClient())
+
+    val guestState =
+      repo.saveWebViewSession(
+        email = "AlJazeera 360 Web Session",
+        accessToken = "",
+        cookies = "__cf_bm=abc123; OptanonConsent=yes; _ga=GA1.2.3.4",
+      )
+    assertFalse(guestState.isSignedIn)
+    assertFalse(store.loadState().isSignedIn)
+
+    val payloadB64 =
+      java.util.Base64.getUrlEncoder()
+        .withoutPadding()
+        .encodeToString("""{"email":"viewer@aljazeera.net","sub":"user_123"}""".toByteArray())
+    val fakeJwt = "eyJhbGciOiJIUzI1NiJ9.$payloadB64.sig123456"
+    assertEquals("viewer@aljazeera.net", CatchupRepository.extractEmailFromJwt(fakeJwt))
+
+    val signedState =
+      repo.saveWebViewSession(
+        email = "AlJazeera 360 Web Session",
+        accessToken = "Bearer $fakeJwt",
+        cookies = "__cf_bm=abc123",
+      )
+    assertTrue(signedState.isSignedIn)
+    assertEquals("viewer@aljazeera.net", signedState.email)
+    store.clear()
+
+    val chunkJs =
+      """
+      var cfg = {
+        baseUrl: "https://dce-frontoffice.imggaming.com",
+        apiKey: "857a1e5d-e35e-4fdf-805b-a87b6f8364bf",
+        Realm: "dce.aljazeera",
+        "x-app-var": "5.22.1"
+      };
+      """.trimIndent()
+    val vesperCfg = CatchupRepository.extractVesperConfigFromScriptOrHtml(chunkJs)
+    assertNotNull(vesperCfg)
+    assertEquals("https://dce-frontoffice.imggaming.com", vesperCfg?.apiBase)
+    assertEquals("857a1e5d-e35e-4fdf-805b-a87b6f8364bf", vesperCfg?.apiKey)
+    assertEquals("dce.aljazeera", vesperCfg?.realm)
+    assertEquals("5.22.1", vesperCfg?.appVar)
+  }
+
+  @Test
+  fun `dailymotion and youtube playback helpers preserve streams and headers`() {
+    val dmMetadataJson =
+      """
+      {
+        "qualities": {
+          "auto": [
+            {"type": "application/x-mpegURL", "url": "https://www.dailymotion.com/cdn/manifest/video/x9abc12.m3u8"}
+          ],
+          "720": [
+            {"type": "video/mp4", "url": "https://vod.dmcdn.net/sec2(abc)/video/720.mp4"}
+          ]
+        }
+      }
+      """.trimIndent()
+    val dmStreams = CatchupRepository.extractDailymotionPlayableStreams(dmMetadataJson)
+    assertNotNull(dmStreams)
+    assertEquals("https://www.dailymotion.com/cdn/manifest/video/x9abc12.m3u8", dmStreams?.first)
+    assertEquals("https://vod.dmcdn.net/sec2(abc)/video/720.mp4", dmStreams?.second)
+
+    val dmMp4Only =
+      """
+      {
+        "qualities": {
+          "480": [
+            {"type": "video/mp4", "url": "https://vod.dmcdn.net/video/480.mp4"}
+          ]
+        }
+      }
+      """.trimIndent()
+    val dmFallback = CatchupRepository.extractDailymotionPlayableStreams(dmMp4Only)
+    assertEquals("https://vod.dmcdn.net/video/480.mp4", dmFallback?.first)
+
+    val headers = CatchupRepository.buildYoutubePlaybackHeaders("com.google.ios.youtube/19.29.1")
+    assertEquals("com.google.ios.youtube/19.29.1", headers["User-Agent"])
+    assertEquals("https://www.youtube.com/", headers["Referer"])
+    assertEquals("https://www.youtube.com", headers["Origin"])
   }
 }

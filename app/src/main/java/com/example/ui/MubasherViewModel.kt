@@ -2518,10 +2518,12 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
         }
         .onFailure { err ->
           AppLogger.logError("signInAlJazeera360", err)
+          val reason =
+            err.message?.takeIf { it.contains("HTTP", ignoreCase = true) }?.let { " ($it)" }.orEmpty()
           _uiState.update {
             it.copy(
               isSigningInAlJazeera = false,
-              alJazeeraAccountError = strings.aj360AccountSignInFailed,
+              alJazeeraAccountError = "${strings.aj360AccountSignInFailed}$reason",
             )
           }
         }
@@ -2560,6 +2562,11 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
         cookies = cookies,
       )
     val strings = AppStringsProvider.forLanguage(_uiState.value.language)
+    if (!accountState.isSignedIn) {
+      showSafeToast(strings.aj360WebViewNotSignedIn)
+      _uiState.update { it.copy(alJazeera360AccountState = accountState) }
+      return
+    }
     _uiState.update {
       it.copy(
         alJazeera360AccountState = accountState,

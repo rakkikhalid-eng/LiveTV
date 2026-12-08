@@ -19,6 +19,7 @@ data class ResolvedNewsStream(
   val primaryUrl: String,
   val fallbackUrl: String,
   val discoveredBaseUrl: String = "",
+  val customHeaders: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -50,9 +51,9 @@ object NewsStreamResolver {
     "https://cdn.france24.com/hls/live/2037222/F24_AR_HI_HLS/master.m3u8"
 
   const val BEIN_NEWS_CANONICAL_PRIMARY =
-    "https://tvsen6.aynaott.com/beinsports/index.m3u8"
+    "https://live.kwikmotion.com/beinsportsnewslive/beinsportsnews.smil/playlist.m3u8"
   const val BEIN_NEWS_CANONICAL_BACKUP =
-    "https://bein-xtra-bein.amagi.tv/playlist.m3u8"
+    "https://live.kwikmotion.com/beinsportsnewslive/beinsportsnews.smil/chunklist.m3u8"
 
   private const val IPTV_ORG_ARA_M3U_URL = "https://iptv-org.github.io/iptv/languages/ara.m3u"
   private const val IPTV_ORG_NEWS_M3U_URL = "https://iptv-org.github.io/iptv/categories/news.m3u"
@@ -90,7 +91,8 @@ object NewsStreamResolver {
     listOf(
       BEIN_NEWS_CANONICAL_PRIMARY,
       BEIN_NEWS_CANONICAL_BACKUP,
-      "https://bein-sports-en-xtra.amagi.tv/playlist.m3u8",
+      "https://live.kwikmotion.com/beinsportsnewslive/beinsportsnews.smil/index.m3u8",
+      "https://live.kwikmotion.com/beinsportsnews/beinsportsnews.smil/playlist.m3u8",
     )
 
   private val M3U8_REGEX =
@@ -115,6 +117,16 @@ object NewsStreamResolver {
 
   @Volatile private var cachedCommunityM3u: Map<String, List<String>> = emptyMap()
   @Volatile private var cachedCommunityM3uAtMs: Long = 0L
+  private val urlSpecificUserAgent = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+  fun customHeadersForResolvedUrl(url: String): Map<String, String> {
+    val ua = urlSpecificUserAgent[url.trim()] ?: return emptyMap()
+    return mapOf(
+      "User-Agent" to ua,
+      "Origin" to "https://www.youtube.com",
+      "Referer" to "https://www.youtube.com/",
+    )
+  }
 
   fun canonicalKeyFor(channel: Channel): String? {
     val id = channel.id.trim().lowercase(Locale.US)
@@ -448,13 +460,18 @@ object NewsStreamResolver {
     }
 
     if (
-      normId.startsWith("beinsportsnews") ||
-      normId.startsWith("beinnews") ||
-      lowerUrl.contains("beinsportsnews") ||
-      normName.contains("bein sports news") ||
-      normName.contains("bein news") ||
-      normName.contains("بين سبورت الإخبارية") ||
-      normName.contains("بي إن سبورت الإخبارية")
+      !isStaleBeinUrl(lowerUrl) &&
+      !normId.contains("xtra") &&
+      !normName.contains("xtra") && (
+        normId.startsWith("beinsportsnews") ||
+          normId.startsWith("beinnews") ||
+          lowerUrl.contains("beinsportsnews") ||
+          normName.contains("bein sports news") ||
+          normName.contains("bein news") ||
+          normName.contains("بين سبورت الإخبارية") ||
+          normName.contains("بي إن سبورت الإخبارية") ||
+          normName.contains("الإخبارية") && normName.contains("bein")
+        )
     ) {
       return KEY_BEIN_SPORTS_NEWS
     }
@@ -532,6 +549,7 @@ object NewsStreamResolver {
           primaryUrl = verifiedPrimary,
           fallbackUrl = fallback,
           discoveredBaseUrl = verifiedPrimary,
+          customHeaders = customHeadersForResolvedUrl(verifiedPrimary),
         )
       }
 
@@ -551,6 +569,7 @@ object NewsStreamResolver {
             primaryUrl = verifiedCommunity,
             fallbackUrl = fallback,
             discoveredBaseUrl = verifiedCommunity,
+            customHeaders = customHeadersForResolvedUrl(verifiedCommunity),
           )
         }
       }
@@ -559,6 +578,7 @@ object NewsStreamResolver {
       ResolvedNewsStream(
         primaryUrl = bestGuess,
         fallbackUrl = configuredBackup,
+        customHeaders = customHeadersForResolvedUrl(bestGuess),
       )
     }
 
@@ -645,8 +665,12 @@ object NewsStreamResolver {
     url.contains("x=3/i=urn:bbc:pips:service:bbc_arabic_tv", ignoreCase = true) ||
       url.contains("b=5070016/main.m3u8", ignoreCase = true)
 
-  fun isStaleBeinUrl(url: String): Boolean =
-    url.contains("kwikmotion.com/beinsportsnewslive", ignoreCase = true)
+  fun isStaleBeinUrl(url: String): Boolean {
+    val lower = url.lowercase(Locale.US)
+    return lower.contains("aynaott.com/beinsports") ||
+      lower.contains("amagi.tv") ||
+      lower.contains("beinsports-live.kwikmotion.com")
+  }
 
   private fun gatherBbcCandidates(client: OkHttpClient): List<String> {
     val found = LinkedHashSet<String>()
@@ -729,25 +753,73 @@ object NewsStreamResolver {
     return found.toList()
   }
 
+  internal fun isBeinNewsBroadcastTitle(titleOrSnippet: String): Boolean {
+    val lower = titleOrSnippet.lowercase(Locale.US)
+    return titleOrSnippet.contains("الإخبارية") ||
+      titleOrSnippet.contains("الاخبارية") ||
+      lower.contains("bein sports news") ||
+      lower.contains("bein news")
+  }
+
   internal fun resolveYoutubeLiveFromQueries(
     channelUrls: List<String>,
     client: OkHttpClient,
+    requiredKeywords: List<String> = emptyList(),
   ): List<String> {
     val found = LinkedHashSet<String>()
     for (url in channelUrls) {
       val ytHtml = fetchTextUrl(url = url, client = client, referer = "https://www.youtube.com/") ?: continue
-      extractYoutubeHlsUrlsFromHtml(ytHtml).forEach { found.add(it) }
-      val vidIds =
-        (Regex(""""videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"""").findAll(ytHtml) +
-          Regex("""watch\?v=([a-zA-Z0-9_-]{11})""").findAll(ytHtml))
-          .mapNotNull { it.groupValues.getOrNull(1) }
-          .distinct()
-          .take(2)
-          .toList()
-      for (vidId in vidIds) {
-        fetchYoutubeLiveHlsViaInnertube(vidId, client)?.let { found.add(it) }
+      if (requiredKeywords.isNotEmpty()) {
+        val canonicalLiveMatch =
+          Regex("""<link[^>]+rel=["']canonical["'][^>]+href=["'][^"']*watch\?v=([a-zA-Z0-9_-]{11})["']""")
+            .find(ytHtml)?.groupValues?.get(1)
+        val pageTitle =
+          Regex("""<title>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+            .find(ytHtml)?.groupValues?.get(1).orEmpty()
+        if (canonicalLiveMatch != null && requiredKeywords.any { pageTitle.contains(it, ignoreCase = true) }) {
+          extractYoutubeHlsUrlsFromHtml(ytHtml).forEach { found.add(it) }
+          fetchYoutubeLiveHlsViaInnertube(canonicalLiveMatch, client)?.let { (hlsUrl, ua) ->
+            urlSpecificUserAgent[hlsUrl.trim()] = ua
+            found.add(hlsUrl)
+          }
+          if (found.isNotEmpty()) break
+        }
+
+        val matchingVidIds =
+          Regex(""""videoId"\s*:\s*"([a-zA-Z0-9_-]{11})".{0,450}?"title"\s*:\s*\{.{0,120}?"text"\s*:\s*"([^"]{3,180})"""")
+            .findAll(ytHtml)
+            .filter { m ->
+              val titleText = unescapeHtmlAndJson(m.groupValues[2])
+              requiredKeywords.any { kw -> titleText.contains(kw, ignoreCase = true) }
+            }
+            .map { it.groupValues[1] }
+            .distinct()
+            .take(2)
+            .toList()
+        for (vidId in matchingVidIds) {
+          fetchYoutubeLiveHlsViaInnertube(vidId, client)?.let { (hlsUrl, ua) ->
+            urlSpecificUserAgent[hlsUrl.trim()] = ua
+            found.add(hlsUrl)
+          }
+        }
+        if (found.isNotEmpty()) break
+      } else {
+        extractYoutubeHlsUrlsFromHtml(ytHtml).forEach { found.add(it) }
+        val vidIds =
+          (Regex(""""videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"""").findAll(ytHtml) +
+            Regex("""watch\?v=([a-zA-Z0-9_-]{11})""").findAll(ytHtml))
+            .mapNotNull { it.groupValues.getOrNull(1) }
+            .distinct()
+            .take(2)
+            .toList()
+        for (vidId in vidIds) {
+          fetchYoutubeLiveHlsViaInnertube(vidId, client)?.let { (hlsUrl, ua) ->
+            urlSpecificUserAgent[hlsUrl.trim()] = ua
+            found.add(hlsUrl)
+          }
+        }
+        if (found.isNotEmpty()) break
       }
-      if (found.isNotEmpty()) break
     }
     return found.toList()
   }
@@ -780,32 +852,51 @@ object NewsStreamResolver {
       }
     }
 
-    // Official beIN Sports YouTube live channel + Arabic Live Search via Innertube HLS
+    // Official beIN Sports YouTube live channel ONLY when title explicitly indicates News (الإخبارية)
     resolveYoutubeLiveFromQueries(
-      channelUrls = listOf(BEIN_NEWS_YOUTUBE_LIVE, BEIN_NEWS_YOUTUBE_SEARCH),
+      channelUrls = listOf(BEIN_NEWS_YOUTUBE_SEARCH, BEIN_NEWS_YOUTUBE_LIVE),
       client = client,
+      requiredKeywords = listOf("الإخبارية", "الاخبارية", "beIN SPORTS News", "beIN News"),
     ).forEach { found.add(it) }
 
     return found.toList()
   }
 
-  private fun fetchYoutubeLiveHlsViaInnertube(videoId: String, client: OkHttpClient): String? {
+  private fun fetchYoutubeLiveHlsViaInnertube(videoId: String, client: OkHttpClient): Pair<String, String>? {
+    data class YtClientSpec(
+      val idNum: String,
+      val version: String,
+      val payload: String,
+      val ua: String,
+    )
     val clients =
       listOf(
-        """{"context":{"client":{"clientName":"IOS","clientVersion":"19.45.4","deviceMake":"Apple","deviceModel":"iPhone16,2","osName":"iPhone","osVersion":"18.1.0","hl":"ar","gl":"QA"}},"videoId":"$videoId"}""" to
-          "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)",
-        """{"context":{"client":{"clientName":"ANDROID_VR","clientVersion":"1.60.19","deviceMake":"Oculus","deviceModel":"Quest 3","osName":"Android","osVersion":"12L","hl":"ar","gl":"QA"}},"videoId":"$videoId"}""" to
-          "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; Quest 3)",
+        YtClientSpec(
+          idNum = "5",
+          version = "19.45.4",
+          payload =
+            """{"context":{"client":{"clientName":"IOS","clientVersion":"19.45.4","deviceMake":"Apple","deviceModel":"iPhone16,2","osName":"iPhone","osVersion":"18.1.0","hl":"ar","gl":"QA"}},"videoId":"$videoId"}""",
+          ua = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)",
+        ),
+        YtClientSpec(
+          idNum = "28",
+          version = "1.60.19",
+          payload =
+            """{"context":{"client":{"clientName":"ANDROID_VR","clientVersion":"1.60.19","deviceMake":"Oculus","deviceModel":"Quest 3","osName":"Android","osVersion":"12L","androidSdkVersion":32,"hl":"ar","gl":"QA"}},"videoId":"$videoId"}""",
+          ua = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; Quest 3)",
+        ),
       )
-    for ((payload, ua) in clients) {
+    for (spec in clients) {
       val url =
         runCatching {
-          val body = okhttp3.RequestBody.create(null, payload.toByteArray(Charsets.UTF_8))
+          val body = okhttp3.RequestBody.create(null, spec.payload.toByteArray(Charsets.UTF_8))
           val req =
             Request.Builder()
               .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
               .post(body)
-              .header("User-Agent", ua)
+              .header("User-Agent", spec.ua)
+              .header("X-YouTube-Client-Name", spec.idNum)
+              .header("X-YouTube-Client-Version", spec.version)
               .header("Content-Type", "application/json")
               .header("Origin", "https://www.youtube.com")
               .build()
@@ -815,7 +906,7 @@ object NewsStreamResolver {
             extractYoutubeHlsUrlsFromHtml(text).firstOrNull()
           }
         }.getOrNull()
-      if (!url.isNullOrBlank()) return url
+      if (!url.isNullOrBlank()) return url to spec.ua
     }
     return null
   }
@@ -882,10 +973,11 @@ object NewsStreamResolver {
 
   private fun probeHlsManifest(manifestUrl: String, client: OkHttpClient): Boolean {
     return try {
+      val specificUa = urlSpecificUserAgent[manifestUrl.trim()].orEmpty().ifBlank { AppConstants.STREAM_USER_AGENT }
       val req =
         Request.Builder()
           .url(manifestUrl)
-          .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+          .header("User-Agent", specificUa)
           .header("Accept", "application/vnd.apple.mpegurl, application/x-mpegurl, */*")
           .build()
 
@@ -906,7 +998,7 @@ object NewsStreamResolver {
             val childReq =
               Request.Builder()
                 .url(resolvedChild)
-                .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+                .header("User-Agent", specificUa)
                 .build()
             client.newCall(childReq).execute().use { childResp ->
               if (!childResp.isSuccessful) {

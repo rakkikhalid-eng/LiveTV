@@ -328,6 +328,7 @@ interface AppStrings {
   val aj360WebViewSignInButton: String
   val aj360WebViewDialogTitle: String
   val aj360WebViewDialogHint: String
+  val aj360WebViewNotSignedIn: String
   val aj360CookiesGuideTitle: String
   val aj360CookiesGuideBody: String
   val catchupSortOrderTitle: String
@@ -632,7 +633,7 @@ private object EnglishStrings : AppStrings {
   override val timeshiftDynamicBadge: (String) -> String = { dur -> "$dur Timeshift" }
   override val epgWatchTimeshiftButton = "Play from Timeshift"
   override val epgTimeshiftBadge = "TIMESHIFT"
-  override val updateNoReleasesPublished = "No APK release published on GitHub yet. Publish a release in rakki29/LiveTV."
+  override val updateNoReleasesPublished = "No APK release published on GitHub yet. Publish a release in rakki.khalid/LiveTV."
   override val settingsLogoCacheTitle = "Local Channel Logos Cache"
   override val settingsLogoCacheDesc = "Save channel logos permanently inside device storage so channel lists open faster and work offline."
   override val settingsLogoCacheToggleTitle = "Keep channel logos on device"
@@ -693,6 +694,7 @@ private object EnglishStrings : AppStrings {
   override val aj360WebViewSignInButton = "Sign In via Browser (WebView)"
   override val aj360WebViewDialogTitle = "Al Jazeera 360 Browser Sign-In"
   override val aj360WebViewDialogHint = "Sign in on the official page below. LiveTV automatically captures your session cookies and token once signed in."
+  override val aj360WebViewNotSignedIn = "You are not signed in yet. Complete login on the page first before saving."
   override val aj360CookiesGuideTitle = "What are Cookies / Session Token & how do they work?"
   override val aj360CookiesGuideBody = "Cookies & Token act as your digital session key after signing in on aljazeera360.com. You don't need to extract them manually: tap 'Sign In via Browser (WebView)' and log in normally, or paste an 'Authorization: Bearer ...' / Cookie header from browser DevTools to keep your session unlocked inside LiveTV."
   override val catchupSortOrderTitle = "Catchup Episode Order"
@@ -1046,6 +1048,7 @@ private object ArabicStrings : AppStrings {
   override val aj360WebViewSignInButton = "الدخول عبر المتصفح (WebView)"
   override val aj360WebViewDialogTitle = "تسجيل الدخول في الجزيرة 360"
   override val aj360WebViewDialogHint = "سجّل الدخول بحسابك في الصفحة الرسمية أسفله، وسيقوم التطبيق تلقائياً بالتقاط الكوكيز والتوكن فور إتمام الدخول."
+  override val aj360WebViewNotSignedIn = "لم يتم إتمام تسجيل الدخول بعد! أكمل إدخال بريدك وكلمة السر في الصفحة أولاً قبل الحفظ."
   override val aj360CookiesGuideTitle = "ما دور خانة الكوكيز (Cookies / Token) وكيف تستغلها؟"
   override val aj360CookiesGuideBody = "الكوكيز (Cookies) أو رمز الجلسة (Bearer Token) هما بطاقة الدخول المؤقتة التي يثبت بها الموقع أنك مسجّل بحسابك دون الحاجة لإعادة إدخال كلمة المرور. أسهل طريقة: اضغط زر 'الدخول عبر المتصفح (WebView)' وسجّل دخولك مرة واحدة ليلتقطها التطبيق تلقائياً، أو انسخ Cookie / Token من متصفح الحاسوب (F12 → Network/Storage) وألصقه هنا لفتح جميع حلقات وبرامج الجزيرة 360."
   override val catchupSortOrderTitle = "ترتيب حلقات كاتش أب (2M والجزيرة)"
@@ -1399,6 +1402,7 @@ private object FrenchStrings : AppStrings {
   override val aj360WebViewSignInButton = "Connexion via navigateur (WebView)"
   override val aj360WebViewDialogTitle = "Connexion Al Jazeera 360"
   override val aj360WebViewDialogHint = "Connectez-vous sur la page officielle ci-dessous. LiveTV récupère automatiquement vos cookies et jeton."
+  override val aj360WebViewNotSignedIn = "Vous n'êtes pas encore connecté. Terminez la connexion sur la page avant d'enregistrer."
   override val aj360CookiesGuideTitle = "À quoi servent les Cookies / Token et comment les utiliser ?"
   override val aj360CookiesGuideBody = "Les cookies et le jeton (Token) servent de clé de session confirmant votre connexion sur aljazeera360.com. Le plus simple est de cliquer sur « Connexion via navigateur (WebView) » pour que LiveTV les capture automatiquement, ou de coller un Cookie / Bearer Token depuis les outils développeur."
   override val catchupSortOrderTitle = "Tri des épisodes Replay"

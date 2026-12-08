@@ -27,6 +27,7 @@ data class ResolvedFranceTntStream(
   val primaryUrl: String,
   val fallbackUrl: String,
   val discoveredBaseUrl: String = "",
+  val customHeaders: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -531,6 +532,7 @@ object FranceTntStreamResolver {
         dailymotionIds = emptyList(),
         staticCandidates = listOf(
           CANONICAL_INFOSPORT_CLAIR,
+          "https://hls-m010.live-lv3.canalplus-cdn.net/live/disk/infosportplus-clair-hd/hls-v3-hd-clair/infosportplus-clair-hd.m3u8",
           "https://hls-m010.live-lv3.canalplus-cdn.net/live/disk/infosportplus-hd/ios-v3-hd-clair/infosportplus-hd.m3u8",
           CANONICAL_INFOSPORT_REDGE,
           "https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/infosport/live.livx/playlist.m3u8",
@@ -1235,10 +1237,11 @@ object FranceTntStreamResolver {
             if (key == KEY_INFOSPORT && dmFound.isEmpty()) {
               NewsStreamResolver.resolveYoutubeLiveFromQueries(
                 channelUrls = listOf(
-                  "https://www.youtube.com/@CANALplusSport/live",
                   "https://www.youtube.com/results?search_query=INFOSPORT%2B+en+direct&sp=EgJAAQ%253D%253D",
+                  "https://www.youtube.com/@CANALplusSport/live",
                 ),
                 client = probeClient,
+                requiredKeywords = listOf("infosport", "canal+", "canal plus", "sport"),
               ).forEach { dmFound.add(it) }
             }
             dmFound.toList()
@@ -1271,7 +1274,8 @@ object FranceTntStreamResolver {
       fun cacheAndRememberWinner(winner: String, pool: List<String>): ResolvedFranceTntStream {
         val fallback =
           pool.firstOrNull { !it.equals(winner, ignoreCase = true) && isDirectHlsUrl(it) }.orEmpty()
-        val res = ResolvedFranceTntStream(winner, fallback, winner)
+        val headers = NewsStreamResolver.customHeadersForResolvedUrl(winner)
+        val res = ResolvedFranceTntStream(winner, fallback, winner, headers)
         resolvedCache[sKey] = CachedEntry(res, System.currentTimeMillis())
         rememberWorkingUrl(key, winner, prefs)
         AppLogger.log("Resolved $key [${channelOverride.key}/${priority.key}/${proxyScopeFor(prefs)}] -> $winner")
@@ -1738,12 +1742,14 @@ object FranceTntStreamResolver {
 
   private fun probeM3u8Quick(url: String, client: OkHttpClient, referer: String): Boolean {
     return try {
-      val effectiveReferer = effectiveRefererForUrl(url, referer)
-      val effectiveOrigin = effectiveReferer.trimEnd('/')
+      val ytHeaders = NewsStreamResolver.customHeadersForResolvedUrl(url)
+      val effectiveUa = ytHeaders["User-Agent"].orEmpty().ifBlank { AppConstants.STREAM_USER_AGENT }
+      val effectiveReferer = ytHeaders["Referer"].orEmpty().ifBlank { effectiveRefererForUrl(url, referer) }
+      val effectiveOrigin = ytHeaders["Origin"].orEmpty().ifBlank { effectiveReferer.trimEnd('/') }
       val req =
         Request.Builder()
           .url(url)
-          .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+          .header("User-Agent", effectiveUa)
           .header("Referer", effectiveReferer)
           .header("Origin", effectiveOrigin)
           .header("Accept-Language", ACCEPT_LANGUAGE_FR)
@@ -1761,11 +1767,11 @@ object FranceTntStreamResolver {
         if (!firstVariant.isNullOrBlank()) {
           val resolvedChild = resp.request.url.resolve(firstVariant)?.toString()
           if (!resolvedChild.isNullOrBlank()) {
-            val childReferer = effectiveRefererForUrl(resolvedChild, effectiveReferer)
+            val childReferer = ytHeaders["Referer"].orEmpty().ifBlank { effectiveRefererForUrl(resolvedChild, effectiveReferer) }
             val childReq =
               Request.Builder()
                 .url(resolvedChild)
-                .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+                .header("User-Agent", effectiveUa)
                 .header("Referer", childReferer)
                 .header("Origin", childReferer.trimEnd('/'))
                 .header("Accept-Language", ACCEPT_LANGUAGE_FR)

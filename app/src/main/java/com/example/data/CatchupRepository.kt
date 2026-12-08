@@ -31,15 +31,18 @@ class AlJazeera360AccountStore(context: Context) {
     context.applicationContext.getSharedPreferences(AppConstants.PREFS_NAME, Context.MODE_PRIVATE)
 
   fun loadState(): AlJazeera360AccountState {
-    val email = prefs.getString(AppConstants.KEY_ALJAZEERA360_EMAIL, "").orEmpty().trim()
-    val displayName = prefs.getString(AppConstants.KEY_ALJAZEERA360_DISPLAY_NAME, "").orEmpty().trim()
+    val rawEmail = prefs.getString(AppConstants.KEY_ALJAZEERA360_EMAIL, "").orEmpty().trim()
+    val rawDisplayName = prefs.getString(AppConstants.KEY_ALJAZEERA360_DISPLAY_NAME, "").orEmpty().trim()
     val token = prefs.getString(AppConstants.KEY_ALJAZEERA360_TOKEN, "").orEmpty().trim()
     val cookies = prefs.getString(AppConstants.KEY_ALJAZEERA360_COOKIES, "").orEmpty().trim()
-    val signedIn = email.isNotBlank() || token.isNotBlank() || cookies.isNotBlank()
+    val cleanEmail = rawEmail.takeUnless { CatchupRepository.isPlaceholderAccountEmail(it) }.orEmpty()
+    val cleanDisplay = rawDisplayName.takeUnless { CatchupRepository.isPlaceholderAccountEmail(it) }.orEmpty()
+    val hasAuthCookies = CatchupRepository.hasAuthenticatedCookie(cookies)
+    val signedIn = token.isNotBlank() || hasAuthCookies
     return AlJazeera360AccountState(
       isSignedIn = signedIn,
-      email = email,
-      displayName = displayName.ifBlank { email },
+      email = cleanEmail,
+      displayName = cleanDisplay.ifBlank { cleanEmail },
       hasAccessToken = token.isNotBlank(),
       hasSessionCookies = cookies.isNotBlank(),
     )
@@ -57,9 +60,11 @@ class AlJazeera360AccountStore(context: Context) {
     accessToken: String = "",
     cookies: String = "",
   ) {
+    val safeEmail = email.trim().takeUnless { CatchupRepository.isPlaceholderAccountEmail(it) }.orEmpty()
+    val safeDisplay = displayName.trim().takeUnless { CatchupRepository.isPlaceholderAccountEmail(it) }.orEmpty()
     prefs.edit()
-      .putString(AppConstants.KEY_ALJAZEERA360_EMAIL, email.trim())
-      .putString(AppConstants.KEY_ALJAZEERA360_DISPLAY_NAME, displayName.ifBlank { email }.trim())
+      .putString(AppConstants.KEY_ALJAZEERA360_EMAIL, safeEmail)
+      .putString(AppConstants.KEY_ALJAZEERA360_DISPLAY_NAME, safeDisplay.ifBlank { safeEmail })
       .putString(AppConstants.KEY_ALJAZEERA360_TOKEN, accessToken.trim())
       .putString(AppConstants.KEY_ALJAZEERA360_COOKIES, cookies.trim())
       .apply()
@@ -77,7 +82,8 @@ class AlJazeera360AccountStore(context: Context) {
   fun authHeadersForUrl(url: String): Map<String, String> {
     val isAjOrVesper =
       url.contains("aljazeera", ignoreCase = true) ||
-        url.contains("onvesper.com", ignoreCase = true)
+        url.contains("onvesper.com", ignoreCase = true) ||
+        url.contains("imggaming.com", ignoreCase = true)
     if (!isAjOrVesper) return emptyMap()
     val map = LinkedHashMap<String, String>()
     val token = getAccessToken()
@@ -132,10 +138,21 @@ class CatchupRepository(
     val cleanToken =
       accessToken.trim().removePrefix("Bearer ").removePrefix("bearer ").trim()
     val cleanCookies = cookies.trim()
-    val cleanEmail = email.trim().ifBlank { "AlJazeera 360 Web Session" }
+    val realAuth = cleanToken.isNotBlank() || hasAuthenticatedCookie(cleanCookies)
+    if (!realAuth) {
+      accountStore.clear()
+      return accountStore.loadState()
+    }
+    val jwtIdentity = if (cleanToken.isNotBlank()) extractEmailFromJwt(cleanToken) else ""
+    val cleanEmail =
+      email.trim()
+        .takeUnless { isPlaceholderAccountEmail(it) }
+        .orEmpty()
+        .ifBlank { jwtIdentity }
+    val display = cleanEmail.ifBlank { "AlJazeera 360" }
     accountStore.saveSession(
       email = cleanEmail,
-      displayName = cleanEmail,
+      displayName = display,
       accessToken = cleanToken,
       cookies = cleanCookies,
     )
@@ -158,13 +175,21 @@ class CatchupRepository(
             (!cleanManual.contains("=") && cleanManual.length >= 16)
         val token = if (isToken) cleanManual.removePrefix("Bearer ").removePrefix("bearer ").trim() else ""
         val cookie = if (!isToken) cleanManual else ""
+        if (token.isBlank() && !hasAuthenticatedCookie(cookie)) {
+          return@withContext Result.failure(
+            IllegalArgumentException("Provided cookie/token does not contain an authenticated session")
+          )
+        }
+        val jwtIdentity = if (token.isNotBlank()) extractEmailFromJwt(token) else ""
+        val resolvedEmail = cleanEmail.ifBlank { jwtIdentity }
         accountStore.saveSession(
-          email = cleanEmail.ifBlank { "AlJazeera 360 Session" },
-          displayName = cleanEmail.ifBlank { "AlJazeera 360" },
+          email = resolvedEmail,
+          displayName = resolvedEmail.ifBlank { "AlJazeera 360" },
           accessToken = token,
           cookies = cookie,
         )
         episodeCache.keys.removeAll { it.startsWith("${CHANNEL_ALJAZEERA}_") }
+        showCache.remove(CHANNEL_ALJAZEERA)
         return@withContext Result.success(accountStore.loadState())
       }
 
@@ -176,6 +201,8 @@ class CatchupRepository(
         val collectedCookies = LinkedHashMap<String, String>()
         var signedInToken = ""
         var resolvedDisplayName = cleanEmail
+        var lastHttpError = ""
+        val vesperConfig = discoverLiveVesperConfig()
 
         // Step 1: Primary Al Jazeera 360 Endeavor / Vesper API v2 login ({"id": ..., "secret": ...})
         val vesperPayload =
@@ -183,34 +210,47 @@ class CatchupRepository(
             .put("id", cleanEmail)
             .put("secret", password)
             .toString()
-        val vesperReq =
-          Request.Builder()
-            .url(VESPER_LOGIN_URL)
-            .post(vesperPayload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .header("User-Agent", AppConstants.STREAM_USER_AGENT)
-            .header("Accept", "application/json, text/plain, */*")
-            .header("Content-Type", "application/json")
-            .header("Realm", VESPER_REALM)
-            .header("x-api-key", VESPER_API_KEY)
-            .header("x-app-var", VESPER_APP_VAR)
-            .header("Origin", "https://www.aljazeera360.com")
-            .header("Referer", "https://www.aljazeera360.com/")
-            .build()
+        val loginCandidates =
+          listOf(
+            "${vesperConfig.apiBase.trimEnd('/')}/api/v2/login",
+            "${vesperConfig.apiBase.trimEnd('/')}/api/v3/login",
+            VESPER_LOGIN_URL,
+          ).distinct()
 
-        runCatching {
-          ioClient.newCall(vesperReq).execute().use { resp ->
-            collectResponseCookies(resp.headers("Set-Cookie"), collectedCookies)
-            val body = resp.body?.string().orEmpty()
-            val token = extractAccessTokenFromAuthJson(body)
-            if (token.isNotBlank()) {
-              signedInToken = token
-              resolvedDisplayName = extractDisplayNameFromAuthJson(body).ifBlank { cleanEmail }
-            } else {
-              AppLogger.log("AJ360 Vesper login HTTP ${resp.code}: ${body.take(180)}")
+        for (loginUrl in loginCandidates) {
+          val vesperReq =
+            Request.Builder()
+              .url(loginUrl)
+              .post(vesperPayload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+              .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+              .header("Accept", "application/json, text/plain, */*")
+              .header("Content-Type", "application/json")
+              .header("Realm", vesperConfig.realm)
+              .header("x-api-key", vesperConfig.apiKey)
+              .header("x-app-var", vesperConfig.appVar)
+              .header("Origin", "https://www.aljazeera360.com")
+              .header("Referer", "https://www.aljazeera360.com/")
+              .build()
+
+          runCatching {
+            ioClient.newCall(vesperReq).execute().use { resp ->
+              collectResponseCookies(resp.headers("Set-Cookie"), collectedCookies)
+              val body = resp.body?.string().orEmpty()
+              val token = extractAccessTokenFromAuthJson(body)
+              if (token.isNotBlank()) {
+                signedInToken = token
+                resolvedDisplayName = extractDisplayNameFromAuthJson(body).ifBlank { cleanEmail }
+              } else {
+                if (!resp.isSuccessful) {
+                  lastHttpError = "HTTP ${resp.code}"
+                }
+                AppLogger.log("AJ360 Vesper login ($loginUrl) HTTP ${resp.code}: ${body.take(180)}")
+              }
             }
+          }.onFailure { err ->
+            AppLogger.log("AJ360 Vesper login exception: ${err.message}")
           }
-        }.onFailure { err ->
-          AppLogger.log("AJ360 Vesper login exception: ${err.message}")
+          if (signedInToken.isNotBlank()) break
         }
 
         if (signedInToken.isNotBlank()) {
@@ -292,11 +332,13 @@ class CatchupRepository(
               .header("Accept", "application/json, text/plain, */*")
               .header("Origin", "https://www.aljazeera360.com")
               .header("Referer", "https://www.aljazeera360.com/")
-          if (endpoint.contains("onvesper.com", ignoreCase = true)) {
+          if (endpoint.contains("onvesper.com", ignoreCase = true) ||
+            endpoint.contains("imggaming.com", ignoreCase = true)
+          ) {
             reqBuilder
-              .header("Realm", VESPER_REALM)
-              .header("x-api-key", VESPER_API_KEY)
-              .header("x-app-var", VESPER_APP_VAR)
+              .header("Realm", vesperConfig.realm)
+              .header("x-api-key", vesperConfig.apiKey)
+              .header("x-app-var", vesperConfig.appVar)
           }
           if (collectedCookies.isNotEmpty()) {
             reqBuilder.header("Cookie", collectedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
@@ -312,15 +354,16 @@ class CatchupRepository(
                   signedInToken = tokenFromBody
                   resolvedDisplayName = extractDisplayNameFromAuthJson(body).ifBlank { cleanEmail }
                   true
-                } else if (resp.isSuccessful && collectedCookies.keys.any { k ->
-                    k.contains("session", ignoreCase = true) ||
-                      k.contains("token", ignoreCase = true) ||
-                      k.contains("auth", ignoreCase = true)
-                  }
-                ) {
-                  true
                 } else {
-                  false
+                  val cookieHeaderNow = collectedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+                  if (resp.isSuccessful && hasAuthenticatedCookie(cookieHeaderNow)) {
+                    true
+                  } else {
+                    if (!resp.isSuccessful && lastHttpError.isBlank()) {
+                      lastHttpError = "HTTP ${resp.code}"
+                    }
+                    false
+                  }
                 }
               }
             }.getOrDefault(false)
@@ -329,12 +372,8 @@ class CatchupRepository(
         }
 
         // Step 3: Form POST fallback if JSON login did not return token/session cookie
-        if (signedInToken.isBlank() && collectedCookies.keys.none {
-            it.contains("session", ignoreCase = true) ||
-              it.contains("token", ignoreCase = true) ||
-              it.contains("auth", ignoreCase = true)
-          }
-        ) {
+        val cookieHeaderMid = collectedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        if (signedInToken.isBlank() && !hasAuthenticatedCookie(cookieHeaderMid)) {
           val formBody =
             FormBody.Builder()
               .add("email", cleanEmail)
@@ -365,26 +404,22 @@ class CatchupRepository(
           }
         }
 
-        val hasSessionCookie =
-          collectedCookies.keys.any { k ->
-            k.contains("session", ignoreCase = true) ||
-              k.contains("token", ignoreCase = true) ||
-              k.contains("auth", ignoreCase = true) ||
-              k.contains("jwt", ignoreCase = true)
-          }
+        val finalCookieHeader = collectedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        val hasSessionCookie = hasAuthenticatedCookie(finalCookieHeader)
 
         if (signedInToken.isNotBlank() || hasSessionCookie) {
-          val cookieHeader = collectedCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
           accountStore.saveSession(
             email = cleanEmail,
             displayName = resolvedDisplayName,
             accessToken = signedInToken,
-            cookies = cookieHeader,
+            cookies = finalCookieHeader,
           )
           episodeCache.keys.removeAll { it.startsWith("${CHANNEL_ALJAZEERA}_") }
+          showCache.remove(CHANNEL_ALJAZEERA)
           Result.success(accountStore.loadState())
         } else {
-          Result.failure(IllegalStateException("Auth failed"))
+          val errDetail = if (lastHttpError.isNotBlank()) "Auth failed ($lastHttpError)" else "Auth failed"
+          Result.failure(IllegalStateException(errDetail))
         }
       } catch (t: Throwable) {
         AppLogger.logError("signInAlJazeera360", t)
@@ -490,13 +525,13 @@ class CatchupRepository(
         )
       }
 
-      // 2) Dailymotion metadata API -> direct .m3u8
+      // 2) Dailymotion metadata API -> direct .m3u8 or progressive MP4
       if (episode.dailymotionVideoId.isNotBlank()) {
-        val dmHls = fetchDailymotionStreamUrl(episode.dailymotionVideoId)
-        if (!dmHls.isNullOrBlank()) {
+        fetchDailymotionStreamUrls(episode.dailymotionVideoId)?.let { (dmPrimary, dmBackup) ->
           return@withContext ResolvedCatchupMedia(
             episode = episode,
-            streamUrl = dmHls,
+            streamUrl = dmPrimary,
+            backupUrl = dmBackup,
             customHeaders = mapOf("Referer" to "https://www.dailymotion.com/", "Origin" to "https://www.dailymotion.com"),
           )
         }
@@ -529,22 +564,23 @@ class CatchupRepository(
           }
           val embeddedDm = extractDailymotionIdsFromHtml(html).firstOrNull()
           if (embeddedDm != null) {
-            fetchDailymotionStreamUrl(embeddedDm)?.let { dmStream ->
+            fetchDailymotionStreamUrls(embeddedDm)?.let { (dmPrimary, dmBackup) ->
               return@withContext ResolvedCatchupMedia(
                 episode = episode,
-                streamUrl = dmStream,
-                customHeaders = mapOf("Referer" to "https://www.dailymotion.com/"),
+                streamUrl = dmPrimary,
+                backupUrl = dmBackup,
+                customHeaders = mapOf("Referer" to "https://www.dailymotion.com/", "Origin" to "https://www.dailymotion.com"),
               )
             }
           }
           val embeddedYt = extractYoutubeVideoIdsFromHtml(html).firstOrNull()
           if (embeddedYt != null) {
-            resolveYoutubePlayableStreams(embeddedYt)?.let { (primary, backup) ->
+            resolveYoutubePlayableStreams(embeddedYt)?.let { (primary, backup, ua) ->
               return@withContext ResolvedCatchupMedia(
                 episode = episode,
                 streamUrl = primary,
                 backupUrl = backup,
-                customHeaders = mapOf("Referer" to "https://www.youtube.com/"),
+                customHeaders = buildYoutubePlaybackHeaders(ua),
               )
             }
           }
@@ -562,16 +598,81 @@ class CatchupRepository(
         }
       }
 
-      // 4) YouTube video ID -> in-app Innertube / HTML streamingData resolution (never open external browser)
+      // 4) YouTube video ID -> in-app Innertube / HTML streamingData resolution with matching User-Agent
       if (episode.youtubeVideoId.isNotBlank()) {
-        val ytResolved = resolveYoutubePlayableStreams(episode.youtubeVideoId)
-        if (ytResolved != null) {
+        resolveYoutubePlayableStreams(episode.youtubeVideoId)?.let { (primary, backup, ua) ->
           return@withContext ResolvedCatchupMedia(
             episode = episode,
-            streamUrl = ytResolved.first,
-            backupUrl = ytResolved.second,
-            customHeaders = mapOf("Referer" to "https://www.youtube.com/", "Origin" to "https://www.youtube.com"),
+            streamUrl = primary,
+            backupUrl = backup,
+            customHeaders = buildYoutubePlaybackHeaders(ua),
           )
+        }
+      }
+
+      // 5) Title-based Dailymotion / YouTube fallback for unlinked 2m.ma / aj360 HTML items
+      if (episode.title.isNotBlank() && (!sawAuthGate || accountStore.loadState().isSignedIn)) {
+        if (episode.channelId == CHANNEL_2M) {
+          val dmQuery = URLEncoder.encode(episode.title.take(64), "UTF-8")
+          val dmApiUrl =
+            "https://api.dailymotion.com/user/2MTV/videos?fields=id,title&search=$dmQuery&sort=recent&limit=5"
+          fetchText(dmApiUrl, mapOf("Referer" to "https://www.dailymotion.com/"))?.let { json ->
+            val dummyShow =
+              CatchupShow(
+                id = episode.showId,
+                channelId = CHANNEL_2M,
+                titleAr = episode.showTitle,
+                titleEn = episode.showTitle,
+                titleFr = episode.showTitle,
+                descriptionAr = "",
+                descriptionEn = "",
+                descriptionFr = "",
+              )
+            val dmMatch = parseDailymotionApiVideos(json, CHANNEL_2M, dummyShow).firstOrNull()
+            if (dmMatch != null) {
+              fetchDailymotionStreamUrls(dmMatch.dailymotionVideoId)?.let { (dmPrimary, dmBackup) ->
+                return@withContext ResolvedCatchupMedia(
+                  episode = episode,
+                  streamUrl = dmPrimary,
+                  backupUrl = dmBackup,
+                  customHeaders = mapOf("Referer" to "https://www.dailymotion.com/", "Origin" to "https://www.dailymotion.com"),
+                )
+              }
+            }
+          }
+        }
+        val ytQuery =
+          if (episode.channelId == CHANNEL_2M) "2M TV ${episode.title.take(64)}"
+          else "الجزيرة ${episode.title.take(64)}"
+        val dummyShow =
+          CatchupShow(
+            id = episode.showId,
+            channelId = episode.channelId,
+            titleAr = episode.showTitle,
+            titleEn = episode.showTitle,
+            titleFr = episode.showTitle,
+            descriptionAr = "",
+            descriptionEn = "",
+            descriptionFr = "",
+          )
+        val ytMatches =
+          fetchYoutubeEpisodesForQuery(
+            channelId = episode.channelId,
+            show = dummyShow,
+            query = ytQuery,
+            filter2mChannel = episode.channelId == CHANNEL_2M,
+          )
+        for (candidate in ytMatches.take(3)) {
+          if (candidate.youtubeVideoId.isNotBlank()) {
+            resolveYoutubePlayableStreams(candidate.youtubeVideoId)?.let { (primary, backup, ua) ->
+              return@withContext ResolvedCatchupMedia(
+                episode = episode,
+                streamUrl = primary,
+                backupUrl = backup,
+                customHeaders = buildYoutubePlaybackHeaders(ua),
+              )
+            }
+          }
         }
       }
 
@@ -586,28 +687,97 @@ class CatchupRepository(
       null
     }
 
+  private fun discoverLiveVesperConfig(): VesperClientConfig {
+    val defaultCfg =
+      VesperClientConfig(
+        apiBase = "https://web.api.onvesper.com",
+        apiKey = VESPER_API_KEY,
+        realm = VESPER_REALM,
+        appVar = VESPER_APP_VAR,
+      )
+    var bestApiBase = defaultCfg.apiBase
+    var bestApiKey = defaultCfg.apiKey
+    var bestRealm = defaultCfg.realm
+    var bestAppVar = defaultCfg.appVar
+    val chunkUrls = LinkedHashSet<String>()
+
+    for (pageUrl in listOf("https://www.aljazeera360.com/login", "https://www.aljazeera360.com/ar/login")) {
+      val html = fetchText(pageUrl) ?: continue
+      extractVesperConfigFromScriptOrHtml(html)?.let { cfg ->
+        if (cfg.apiBase.isNotBlank()) bestApiBase = cfg.apiBase
+        if (cfg.apiKey.isNotBlank()) bestApiKey = cfg.apiKey
+        if (cfg.realm.isNotBlank()) bestRealm = cfg.realm
+        if (cfg.appVar.isNotBlank()) bestAppVar = cfg.appVar
+      }
+      Regex("""src=["']((?:https?://[^"']+)?/_next/static/chunks/[^"']+\.js(?:\?[^"']*)?)["']""", RegexOption.IGNORE_CASE)
+        .findAll(html)
+        .map { it.groupValues[1] }
+        .forEach { src ->
+          val full = if (src.startsWith("http")) src else "https://www.aljazeera360.com$src"
+          chunkUrls.add(full)
+        }
+      if (chunkUrls.isNotEmpty()) break
+    }
+
+    val prioritizedChunks =
+      chunkUrls.sortedBy { u ->
+        when {
+          u.contains("login", ignoreCase = true) || u.contains("app", ignoreCase = true) -> 0
+          u.contains("layout", ignoreCase = true) || u.contains("main", ignoreCase = true) -> 1
+          else -> 2
+        }
+      }.take(5)
+
+    for (chunkUrl in prioritizedChunks) {
+      val js = fetchText(chunkUrl) ?: continue
+      extractVesperConfigFromScriptOrHtml(js)?.let { cfg ->
+        if (cfg.apiBase.isNotBlank()) bestApiBase = cfg.apiBase
+        if (cfg.apiKey.isNotBlank()) bestApiKey = cfg.apiKey
+        if (cfg.realm.isNotBlank()) bestRealm = cfg.realm
+        if (cfg.appVar.isNotBlank()) bestAppVar = cfg.appVar
+      }
+    }
+    return VesperClientConfig(
+      apiBase = bestApiBase,
+      apiKey = bestApiKey,
+      realm = bestRealm,
+      appVar = bestAppVar,
+    )
+  }
+
   private fun resolveVesperContentStream(html: String, token: String): String? {
     val vodIdMatch =
-      Regex(""""(?:vodId|id|videoId)"\s*:\s*(\d{4,10})""").find(html)?.groupValues?.get(1)
+      Regex(""""(?:vodId|id|videoId|contentId)"\s*:\s*"?(\d{4,10})"?""").find(html)?.groupValues?.get(1)
         ?: return null
-    val req =
-      Request.Builder()
-        .url("https://web.api.onvesper.com/api/v4/content/vod/$vodIdMatch?include_playback_details=URL")
-        .header("User-Agent", AppConstants.STREAM_USER_AGENT)
-        .header("Accept", "application/json")
-        .header("Authorization", "Bearer $token")
-        .header("Realm", VESPER_REALM)
-        .header("x-api-key", VESPER_API_KEY)
-        .header("x-app-var", VESPER_APP_VAR)
-        .header("Origin", "https://www.aljazeera360.com")
-        .header("Referer", "https://www.aljazeera360.com/")
-        .build()
-    return runCatching {
-      ioClient.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) return@use null
-        extractDirectVideoUrlsFromHtml(resp.body?.string().orEmpty()).firstOrNull()
-      }
-    }.getOrNull()
+    val cfg = discoverLiveVesperConfig()
+    val base = cfg.apiBase.trimEnd('/')
+    for (endpoint in listOf(
+      "$base/api/v4/content/vod/$vodIdMatch?include_playback_details=URL",
+      "$base/api/v3/content/vod/$vodIdMatch?include_playback_details=URL",
+      "$base/api/v2/content/vod/$vodIdMatch?include_playback_details=URL",
+    )) {
+      val req =
+        Request.Builder()
+          .url(endpoint)
+          .header("User-Agent", AppConstants.STREAM_USER_AGENT)
+          .header("Accept", "application/json")
+          .header("Authorization", "Bearer $token")
+          .header("Realm", cfg.realm)
+          .header("x-api-key", cfg.apiKey)
+          .header("x-app-var", cfg.appVar)
+          .header("Origin", "https://www.aljazeera360.com")
+          .header("Referer", "https://www.aljazeera360.com/")
+          .build()
+      val url =
+        runCatching {
+          ioClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            extractDirectVideoUrlsFromHtml(resp.body?.string().orEmpty()).firstOrNull()
+          }
+        }.getOrNull()
+      if (!url.isNullOrBlank()) return url
+    }
+    return null
   }
 
   private fun discoverAlJazeeraShows(): List<CatchupShow> {
@@ -637,7 +807,22 @@ class CatchupRepository(
   private fun fetch2mEpisodes(show: CatchupShow, language: AppLanguage): List<CatchupEpisode> {
     val results = mutableListOf<CatchupEpisode>()
 
-    // Source A: Direct 2m.ma show page & replay HTML/API endpoints
+    // Source A: Official 2MTV Dailymotion API sorted newest-first (most reliable playback)
+    val dmQuery = URLEncoder.encode(show.queryHint.ifBlank { show.titleAr }, "UTF-8")
+    val dmApiUrl =
+      "https://api.dailymotion.com/user/2MTV/videos?fields=id,title,created_time,duration,thumbnail_480_url,description&search=$dmQuery&sort=recent&limit=20"
+    fetchText(dmApiUrl, mapOf("Referer" to "https://www.dailymotion.com/"))?.let { json ->
+      results.addAll(parseDailymotionApiVideos(json, CHANNEL_2M, show))
+    }
+
+    // Source B: Official 2MTV YouTube channel RSS + newest-first search feed
+    val ytSearchQuery = "2M TV ${show.queryHint.ifBlank { show.titleAr }}"
+    results.addAll(fetchYoutubeEpisodesForQuery(CHANNEL_2M, show, ytSearchQuery, filter2mChannel = true))
+    val rssEpisodes = fetchYoutubeRssFeed(CHANNEL_2M, show, YOUTUBE_2M_CHANNEL_ID)
+    val matchingRss = rssEpisodes.filter { doesTitleMatchShow(it.title, show) }
+    results.addAll(matchingRss)
+
+    // Source C: Direct 2m.ma show page & replay HTML/API endpoints (playable items first)
     val candidatePages =
       buildList {
         if (show.pageUrl.isNotBlank()) add(show.pageUrl)
@@ -646,31 +831,22 @@ class CatchupRepository(
         add(M2_REPLAY_FR_URL)
       }.distinct()
 
+    val htmlDirectPlayable = mutableListOf<CatchupEpisode>()
+    val htmlLinkFallback = mutableListOf<CatchupEpisode>()
     candidatePages.forEach { pageUrl ->
       val html = fetchText(pageUrl) ?: return@forEach
       val parsed = parse2mReplayHtml(html, show, pageUrl)
-      if (parsed.isNotEmpty()) {
-        results.addAll(parsed)
+      parsed.forEach { ep ->
+        if (ep.directStreamUrl.isNotBlank() || ep.dailymotionVideoId.isNotBlank() || ep.youtubeVideoId.isNotBlank()) {
+          htmlDirectPlayable.add(ep)
+        } else {
+          htmlLinkFallback.add(ep)
+        }
       }
     }
-
-    // Source B: Official 2MTV Dailymotion API sorted newest-first
-    val dmQuery = URLEncoder.encode(show.queryHint.ifBlank { show.titleAr }, "UTF-8")
-    val dmApiUrl =
-      "https://api.dailymotion.com/user/2MTV/videos?fields=id,title,created_time,duration,thumbnail_480_url,description&search=$dmQuery&sort=recent&limit=20"
-    fetchText(dmApiUrl, mapOf("Referer" to "https://www.dailymotion.com/"))?.let { json ->
-      results.addAll(parseDailymotionApiVideos(json, CHANNEL_2M, show))
-    }
-
-    // Source C: Official 2MTV YouTube channel RSS + newest-first search feed
-    val ytSearchQuery = "2M TV ${show.queryHint.ifBlank { show.titleAr }}"
-    results.addAll(fetchYoutubeEpisodesForQuery(CHANNEL_2M, show, ytSearchQuery, filter2mChannel = true))
-    val rssEpisodes = fetchYoutubeRssFeed(CHANNEL_2M, show, YOUTUBE_2M_CHANNEL_ID)
-    val matchingRss = rssEpisodes.filter { doesTitleMatchShow(it.title, show) }
-    results.addAll(matchingRss)
-
+    results.addAll(htmlDirectPlayable)
     if (results.isEmpty()) {
-      // Fallback to 2MTV official YouTube RSS feed so 2M replay is never empty
+      results.addAll(htmlLinkFallback)
       results.addAll(rssEpisodes)
     }
 
@@ -761,35 +937,61 @@ class CatchupRepository(
     return parseYoutubeRssEntries(xml, channelId, show)
   }
 
-  private fun resolveYoutubePlayableStreams(videoId: String): Pair<String, String>? {
-    // Attempt 1: YouTube Innertube ANDROID_VR / IOS / ANDROID clients (yields direct MP4/HLS without JS cipher decryption)
+  private fun resolveYoutubePlayableStreams(videoId: String): Triple<String, String, String>? {
+    // Attempt 1: YouTube Innertube clients yielding direct MP4/HLS without JS cipher decryption
+    // IMPORTANT: Keep exact Innertube User-Agent for ExoPlayer requests to avoid googlevideo 403!
+    val iosPayload =
+      """{"context":{"client":{"clientName":"IOS","clientVersion":"19.45.4","deviceMake":"Apple","deviceModel":"iPhone16,2","osName":"iPhone","osVersion":"18.1.0","hl":"ar","gl":"MA"}},"videoId":"$videoId","contentCheckOk":true,"racyCheckOk":true}"""
+    val vrPayload =
+      """{"context":{"client":{"clientName":"ANDROID_VR","clientVersion":"1.60.19","deviceMake":"Oculus","deviceModel":"Quest 3","osName":"Android","osVersion":"12L","androidSdkVersion":32,"hl":"ar","gl":"MA"}},"videoId":"$videoId","contentCheckOk":true,"racyCheckOk":true}"""
+    val androidPayload =
+      """{"context":{"client":{"clientName":"ANDROID","clientVersion":"19.44.38","deviceMake":"Google","deviceModel":"Pixel 8","osName":"Android","osVersion":"14","androidSdkVersion":34,"hl":"ar","gl":"MA"}},"videoId":"$videoId","contentCheckOk":true,"racyCheckOk":true}"""
+    val tvEmbedPayload =
+      """{"context":{"client":{"clientName":"TVHTML5_SIMPLY_EMBEDDED_PLAYER","clientVersion":"2.0","clientScreen":"EMBED","hl":"ar","gl":"MA"},"thirdParty":{"embedUrl":"https://www.2m.ma/"}},"videoId":"$videoId","contentCheckOk":true,"racyCheckOk":true}"""
+
+    data class InnertubeSpec(
+      val clientIdNum: String,
+      val clientVersion: String,
+      val userAgent: String,
+      val payload: String,
+    )
+
     val clients =
       listOf(
-        Triple(
-          "IOS",
-          "19.45.4",
-          "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)",
+        InnertubeSpec(
+          clientIdNum = "5",
+          clientVersion = "19.45.4",
+          userAgent = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)",
+          payload = iosPayload,
         ),
-        Triple(
-          "ANDROID_VR",
-          "1.60.19",
-          "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+        InnertubeSpec(
+          clientIdNum = "28",
+          clientVersion = "1.60.19",
+          userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+          payload = vrPayload,
         ),
-        Triple(
-          "ANDROID",
-          "19.44.38",
-          "com.google.android.youtube/19.44.38 (Linux; U; Android 14; Pixel 8) gzip",
+        InnertubeSpec(
+          clientIdNum = "3",
+          clientVersion = "19.44.38",
+          userAgent = "com.google.android.youtube/19.44.38 (Linux; U; Android 14; Pixel 8) gzip",
+          payload = androidPayload,
+        ),
+        InnertubeSpec(
+          clientIdNum = "85",
+          clientVersion = "2.0",
+          userAgent = AppConstants.STREAM_USER_AGENT,
+          payload = tvEmbedPayload,
         ),
       )
 
-    for ((clientName, clientVersion, ua) in clients) {
-      val payload =
-        """{"context":{"client":{"clientName":"$clientName","clientVersion":"$clientVersion","hl":"ar","gl":"MA"}},"videoId":"$videoId","contentCheckOk":true,"racyCheckOk":true}"""
+    for (spec in clients) {
       val req =
         Request.Builder()
           .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-          .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-          .header("User-Agent", ua)
+          .post(spec.payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+          .header("User-Agent", spec.userAgent)
+          .header("X-YouTube-Client-Name", spec.clientIdNum)
+          .header("X-YouTube-Client-Version", spec.clientVersion)
           .header("Content-Type", "application/json")
           .header("Origin", "https://www.youtube.com")
           .header("Referer", "https://www.youtube.com/")
@@ -803,27 +1005,40 @@ class CatchupRepository(
           }
         }.getOrNull()
 
-      if (resolved != null) return resolved
+      if (resolved != null) {
+        return Triple(resolved.first, resolved.second, spec.userAgent)
+      }
     }
 
-    // Attempt 2: Direct watch page HTML ytInitialPlayerResponse extraction
-    val watchHtml =
-      fetchText("https://www.youtube.com/watch?v=$videoId", mapOf("Referer" to "https://www.youtube.com/"))
-    if (!watchHtml.isNullOrBlank()) {
-      val fromHtml = extractYoutubeStreamUrlsFromPlayerResponse(watchHtml)
-      if (fromHtml != null) return fromHtml
+    // Attempt 2: Direct watch page & embed HTML ytInitialPlayerResponse extraction
+    for (ytPageUrl in listOf("https://www.youtube.com/watch?v=$videoId", "https://www.youtube.com/embed/$videoId")) {
+      val watchHtml = fetchText(ytPageUrl, mapOf("Referer" to "https://www.youtube.com/"))
+      if (!watchHtml.isNullOrBlank()) {
+        val fromHtml = extractYoutubeStreamUrlsFromPlayerResponse(watchHtml)
+        if (fromHtml != null) {
+          return Triple(fromHtml.first, fromHtml.second, AppConstants.STREAM_USER_AGENT)
+        }
+      }
     }
     return null
   }
 
-  private fun fetchDailymotionStreamUrl(videoId: String): String? {
-    val json =
-      fetchText(
+  private fun fetchDailymotionStreamUrls(videoId: String): Pair<String, String>? {
+    val embedUrls =
+      listOf(
+        "https://www.dailymotion.com/player/metadata/video/$videoId?embedder=https%3A%2F%2Fwww.2m.ma%2F&locale=ar",
         "https://www.dailymotion.com/player/metadata/video/$videoId",
-        mapOf("Referer" to "https://www.dailymotion.com/", "Origin" to "https://www.dailymotion.com"),
-      ) ?: return null
-    val hls = com.example.player.NewsStreamResolver.extractDailymotionHlsFromMetadataJson(json)
-    return hls.firstOrNull()
+      )
+    for (url in embedUrls) {
+      val json =
+        fetchText(
+          url,
+          mapOf("Referer" to "https://www.dailymotion.com/", "Origin" to "https://www.dailymotion.com"),
+        ) ?: continue
+      val resolved = extractDailymotionPlayableStreams(json)
+      if (resolved != null) return resolved
+    }
+    return null
   }
 
   private data class PageFetchResult(val httpCode: Int, val body: String)
@@ -1089,6 +1304,163 @@ class CatchupRepository(
           queryHint = "مباشرة معكم",
         ),
       )
+
+    internal data class VesperClientConfig(
+      val apiBase: String,
+      val apiKey: String,
+      val realm: String,
+      val appVar: String,
+    )
+
+    private val PLACEHOLDER_EMAILS =
+      setOf("aljazeera 360 web session", "aljazeera 360 session", "aljazeera 360")
+
+    private val NON_AUTH_COOKIE_KEYS =
+      setOf(
+        "__cf_bm",
+        "cf_clearance",
+        "__cflb",
+        "_cfuvid",
+        "_ga",
+        "_gid",
+        "_gat",
+        "_fbp",
+        "optanonconsent",
+        "optanonalertboxclosed",
+        "euconsent-v2",
+        "awsalb",
+        "awsalbcors",
+        "locale",
+        "lang",
+        "next-i18next",
+        "i18n_redirected",
+        "theme",
+        "__next_preview_data",
+      )
+
+    internal fun isPlaceholderAccountEmail(email: String): Boolean =
+      email.trim().lowercase(Locale.US) in PLACEHOLDER_EMAILS
+
+    internal fun hasAuthenticatedCookie(cookies: String): Boolean {
+      if (cookies.isBlank()) return false
+      return cookies.split(";").any { part ->
+        val trimmed = part.trim()
+        val eqIdx = trimmed.indexOf('=')
+        if (eqIdx <= 0) return@any false
+        val name = trimmed.substring(0, eqIdx).trim().lowercase(Locale.US)
+        val value = trimmed.substring(eqIdx + 1).trim()
+        if (name.isEmpty() || value.isEmpty() || value.equals("deleted", ignoreCase = true) || value.equals("null", ignoreCase = true)) {
+          return@any false
+        }
+        if (name in NON_AUTH_COOKIE_KEYS || name.startsWith("_ga") || name.startsWith("cf_")) {
+          return@any false
+        }
+        name.contains("session") ||
+          name.contains("token") ||
+          name.contains("auth") ||
+          name.contains("jwt") ||
+          name.contains("dice") ||
+          name.contains("vesper") ||
+          name.contains("aj360") ||
+          name.contains("credential") ||
+          name.contains("logged") ||
+          name == "sid" ||
+          name.endsWith("_sid") ||
+          name.endsWith(".sid")
+      }
+    }
+
+    internal fun extractEmailFromJwt(token: String): String {
+      val clean = token.trim().removePrefix("Bearer ").removePrefix("bearer ").trim()
+      val parts = clean.split(".")
+      if (parts.size < 2) return ""
+      return runCatching {
+        val b64 = parts[1].replace('-', '+').replace('_', '/')
+        val padded = b64 + "=".repeat((4 - b64.length % 4) % 4)
+        val decoded = String(java.util.Base64.getDecoder().decode(padded), Charsets.UTF_8)
+        val emailMatch =
+          Regex(""""(?:email|preferred_username|user_email|upn)"\s*:\s*"([^"@]+@[^"]+)"""", RegexOption.IGNORE_CASE)
+            .find(decoded)?.groupValues?.get(1).orEmpty()
+        if (emailMatch.isNotBlank()) return@runCatching emailMatch
+        val sub = Regex(""""sub"\s*:\s*"([^"]+@[^"]+)"""").find(decoded)?.groupValues?.get(1).orEmpty()
+        sub
+      }.getOrDefault("")
+    }
+
+    internal fun extractVesperConfigFromScriptOrHtml(content: String): VesperClientConfig? {
+      if (content.isBlank()) return null
+      val apiBase =
+        Regex("""https?://[a-z0-9.-]*(?:onvesper\.com|imggaming\.com|diceplatform\.com)""", RegexOption.IGNORE_CASE)
+          .find(content)?.value?.trimEnd('/').orEmpty()
+      val apiKey =
+        Regex(
+          """(?:["']?x-api-key["']?|apiKey|API_KEY|vesperApiKey|diceApiKey)\s*[:=]\s*["']([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})["']""",
+          RegexOption.IGNORE_CASE,
+        ).find(content)?.groupValues?.get(1).orEmpty()
+      val realm =
+        Regex(
+          """(?:["']?Realm["']?|realm)\s*[:=]\s*["'](dce\.[a-z0-9._-]+|aljazeera[a-z0-9._-]*)["']""",
+          RegexOption.IGNORE_CASE,
+        ).find(content)?.groupValues?.get(1).orEmpty()
+      val appVar =
+        Regex(
+          """(?:["']?x-app-var["']?|appVar|appVersion)\s*[:=]\s*["'](\d+\.\d+\.\d+)["']""",
+          RegexOption.IGNORE_CASE,
+        ).find(content)?.groupValues?.get(1).orEmpty()
+
+      if (apiBase.isBlank() && apiKey.isBlank() && realm.isBlank() && appVar.isBlank()) return null
+      return VesperClientConfig(apiBase = apiBase, apiKey = apiKey, realm = realm, appVar = appVar)
+    }
+
+    internal fun buildYoutubePlaybackHeaders(userAgent: String): Map<String, String> =
+      mapOf(
+        "User-Agent" to userAgent.ifBlank { AppConstants.STREAM_USER_AGENT },
+        "Referer" to "https://www.youtube.com/",
+        "Origin" to "https://www.youtube.com",
+      )
+
+    internal fun extractDailymotionPlayableStreams(jsonString: String): Pair<String, String>? {
+      if (jsonString.isBlank()) return null
+      val hls = com.example.player.NewsStreamResolver.extractDailymotionHlsFromMetadataJson(jsonString)
+      val mp4s = LinkedHashSet<String>()
+      val parsedMp4 =
+        runCatching {
+          val root = JSONObject(jsonString)
+          val qualities = root.optJSONObject("qualities") ?: return@runCatching emptyList()
+          val out = LinkedHashSet<String>()
+          listOf("720", "480", "380", "240", "1080").forEach { q ->
+            val arr = qualities.optJSONArray(q) ?: return@forEach
+            for (i in 0 until arr.length()) {
+              val item = arr.optJSONObject(i) ?: continue
+              val type = item.optString("type", "").lowercase(Locale.US)
+              val url = unescapeText(item.optString("url", "")).trim()
+              if (url.startsWith("http") && (type.contains("mp4") || url.contains(".mp4", ignoreCase = true))) {
+                out.add(url)
+              }
+            }
+          }
+          out.toList()
+        }
+      if (parsedMp4.isSuccess) {
+        mp4s.addAll(parsedMp4.getOrDefault(emptyList()))
+      } else {
+        Regex("""\{[^{}]*"type"\s*:\s*"video\\/mp4"[^{}]*\}""", RegexOption.IGNORE_CASE)
+          .findAll(jsonString)
+          .forEach { m ->
+            Regex(""""url"\s*:\s*"([^"]+)"""").find(m.value)?.groupValues?.get(1)?.let { raw ->
+              val u = unescapeText(raw).trim()
+              if (u.startsWith("http")) mp4s.add(u)
+            }
+          }
+        Regex("""https?://[^\s"'<>\\]+\.mp4(?:\?[^\s"'<>\\]*)?""", RegexOption.IGNORE_CASE)
+          .findAll(unescapeText(jsonString))
+          .forEach { m -> mp4s.add(m.value.trimEnd(',', ';', '\'', '"', ')')) }
+      }
+      val all = (hls + mp4s).distinct()
+      val primary = all.firstOrNull() ?: return null
+      val backup = all.getOrElse(1) { "" }
+      return primary to backup
+    }
 
     internal fun unescapeText(raw: String): String =
       raw

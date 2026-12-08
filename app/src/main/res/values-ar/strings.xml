@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mubasher TV</string>
+    <string name="app_name">LiveTV</string>
     <string name="app_tagline">البث الإخباري المباشر</string>
     <string name="live_badge">مباشر</string>
     <string name="status_buffering">جاري تحميل البث المباشر…</string>

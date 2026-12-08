@@ -130,17 +130,19 @@ class UpdateInstallStatusReceiver : BroadcastReceiver() {
 }
 
 object AppUpdateChecker {
-  const val GITHUB_OWNER_REPO = "rakki29/LiveTV"
+  const val GITHUB_OWNER_REPO = "rakki.khalid/LiveTV"
+  internal val ALLOWED_OWNER_REPOS =
+    listOf("rakki.khalid/LiveTV", "rakki-khalid/LiveTV", "rakkikhalid/LiveTV")
   const val GITHUB_RELEASES_API_URL =
-    "https://api.github.com/repos/rakki29/LiveTV/releases/latest"
+    "https://api.github.com/repos/rakki.khalid/LiveTV/releases/latest"
   const val GITHUB_RELEASES_LIST_URL =
-    "https://api.github.com/repos/rakki29/LiveTV/releases?per_page=5"
+    "https://api.github.com/repos/rakki.khalid/LiveTV/releases?per_page=5"
   const val GITHUB_RELEASES_ATOM_URL =
-    "https://github.com/rakki29/LiveTV/releases.atom"
+    "https://github.com/rakki.khalid/LiveTV/releases.atom"
   const val GITHUB_RELEASES_LATEST_WEB_URL =
-    "https://github.com/rakki29/LiveTV/releases/latest"
+    "https://github.com/rakki.khalid/LiveTV/releases/latest"
   const val GITHUB_RELEASES_PAGE_URL =
-    "https://github.com/rakki29/LiveTV/releases"
+    "https://github.com/rakki.khalid/LiveTV/releases"
 
   private val _installOutcomes = MutableSharedFlow<InstallOutcome>(extraBufferCapacity = 8)
   val installOutcomes: SharedFlow<InstallOutcome> = _installOutcomes.asSharedFlow()
@@ -159,18 +161,25 @@ object AppUpdateChecker {
     val path = uri.path.orEmpty()
     return when (host) {
       "github.com", "www.github.com" ->
-        path.startsWith("/$GITHUB_OWNER_REPO/", ignoreCase = true) ||
-          path.equals("/$GITHUB_OWNER_REPO", ignoreCase = true)
+        ALLOWED_OWNER_REPOS.any { repo ->
+          path.startsWith("/$repo/", ignoreCase = true) ||
+            path.equals("/$repo", ignoreCase = true)
+        }
       "api.github.com" ->
-        path.startsWith("/repos/$GITHUB_OWNER_REPO/", ignoreCase = true) ||
-          path.equals("/repos/$GITHUB_OWNER_REPO", ignoreCase = true)
+        ALLOWED_OWNER_REPOS.any { repo ->
+          path.startsWith("/repos/$repo/", ignoreCase = true) ||
+            path.equals("/repos/$repo", ignoreCase = true)
+        }
       else -> false
     }
   }
 
-  internal fun buildExpandedAssetsUrl(tag: String): String {
+  internal fun buildExpandedAssetsUrl(
+    tag: String,
+    ownerRepo: String = GITHUB_OWNER_REPO,
+  ): String {
     val encodedTag = java.net.URLEncoder.encode(tag.trim(), "UTF-8").replace("+", "%20")
-    return "https://github.com/$GITHUB_OWNER_REPO/releases/expanded_assets/$encodedTag"
+    return "https://github.com/$ownerRepo/releases/expanded_assets/$encodedTag"
   }
 
   private fun buildDirectGitHubClient(baseClient: OkHttpClient): OkHttpClient =
@@ -192,45 +201,67 @@ object AppUpdateChecker {
         val cleanClient = buildDirectGitHubClient(httpClient)
         var lastError: Throwable? = null
 
-        val latestAttempt =
-          runCatching { fetchReleaseObject(GITHUB_RELEASES_API_URL, currentVersion, cleanClient) }
-            .onFailure { firstErr ->
-              lastError = firstErr
-              AppLogger.log("GitHub latest release API check failed (${firstErr.message}), trying fallback list")
-            }
-            .getOrNull()
-        if (latestAttempt != null && (latestAttempt.isDirectApk || !latestAttempt.hasUpdate)) {
-          return@runCatching latestAttempt
+        var confirmedEmptyRepoPageUrl: String? = null
+        for (ownerRepo in ALLOWED_OWNER_REPOS) {
+          val apiLatestUrl = "https://api.github.com/repos/$ownerRepo/releases/latest"
+          val apiListUrl = "https://api.github.com/repos/$ownerRepo/releases?per_page=5"
+
+          val latestAttempt =
+            runCatching { fetchReleaseObject(apiLatestUrl, currentVersion, cleanClient) }
+              .onFailure { firstErr ->
+                lastError = firstErr
+                AppLogger.log("GitHub latest release API check failed ($ownerRepo: ${firstErr.message})")
+              }
+              .getOrNull()
+          if (latestAttempt != null && (latestAttempt.isDirectApk || !latestAttempt.hasUpdate)) {
+            return@runCatching latestAttempt
+          }
+
+          val listAttempt =
+            runCatching { fetchReleaseListFallback(apiListUrl, ownerRepo, currentVersion, cleanClient) }
+              .onFailure { listErr ->
+                lastError = listErr
+                AppLogger.log("GitHub release list API check failed ($ownerRepo: ${listErr.message})")
+              }
+              .getOrNull()
+          if (listAttempt != null && !listAttempt.noReleasesPublished && (listAttempt.isDirectApk || !listAttempt.hasUpdate)) {
+            return@runCatching listAttempt
+          }
+
+          // Bypass api.github.com IP rate-limits (HTTP 403/429) using GitHub Web / Atom feed
+          val webAttempt =
+            runCatching { fetchReleaseFromGitHubWeb(ownerRepo, currentVersion, cleanClient) }
+              .onFailure { webErr ->
+                AppLogger.log("GitHub web/Atom release fallback failed ($ownerRepo: ${webErr.message})")
+                if (lastError == null) lastError = webErr
+              }
+              .getOrNull()
+          if (webAttempt != null && !webAttempt.noReleasesPublished) {
+            return@runCatching webAttempt
+          }
+
+          val candidate = listAttempt ?: latestAttempt ?: webAttempt
+          if (candidate != null && !candidate.noReleasesPublished) {
+            return@runCatching candidate
+          }
+          if (candidate?.noReleasesPublished == true && confirmedEmptyRepoPageUrl == null) {
+            confirmedEmptyRepoPageUrl = "https://github.com/$ownerRepo/releases"
+          }
         }
 
-        val listAttempt =
-          runCatching { fetchReleaseListFallback(currentVersion, cleanClient) }
-            .onFailure { listErr ->
-              lastError = listErr
-              AppLogger.log("GitHub release list API check failed (${listErr.message}), trying web/Atom fallback")
-            }
-            .getOrNull()
-        if (listAttempt != null &&
-          (listAttempt.isDirectApk || !listAttempt.hasUpdate || listAttempt.noReleasesPublished)
-        ) {
-          return@runCatching listAttempt
+        if (confirmedEmptyRepoPageUrl != null) {
+          return@runCatching AppUpdateInfo(
+            latestVersion = normalizeVersionString(currentVersion),
+            releaseName = "",
+            releaseNotes = "",
+            downloadUrl = confirmedEmptyRepoPageUrl,
+            hasUpdate = false,
+            isDirectApk = false,
+            noReleasesPublished = true,
+          )
         }
 
-        // Bypass api.github.com IP rate-limits (HTTP 403/429) using GitHub Web / Atom feed
-        val webAttempt =
-          runCatching { fetchReleaseFromGitHubWeb(currentVersion, cleanClient) }
-            .onFailure { webErr ->
-              AppLogger.log("GitHub web/Atom release fallback failed: ${webErr.message}")
-              if (lastError == null) lastError = webErr
-            }
-            .getOrNull()
-        if (webAttempt != null) {
-          return@runCatching webAttempt
-        }
-
-        listAttempt
-          ?: latestAttempt
-          ?: lastError?.let { throw it }
+        lastError?.let { throw it }
           ?: AppUpdateInfo(
             latestVersion = normalizeVersionString(currentVersion),
             releaseName = "",
@@ -264,12 +295,14 @@ object AppUpdateChecker {
   }
 
   private fun fetchReleaseListFallback(
+    listUrl: String,
+    ownerRepo: String,
     currentVersion: String,
     httpClient: OkHttpClient,
   ): AppUpdateInfo? {
     val request =
       Request.Builder()
-        .url(GITHUB_RELEASES_LIST_URL)
+        .url(listUrl)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header("User-Agent", "LiveTV/$currentVersion")
@@ -278,19 +311,24 @@ object AppUpdateChecker {
       if (response.code == 404) return@use null
       if (!response.isSuccessful) error("HTTP ${response.code}")
       val body = response.body?.string().orEmpty()
-      if (body.isBlank()) null else parseReleaseListJson(body, currentVersion)
+      if (body.isBlank()) null else parseReleaseListJson(body, currentVersion, ownerRepo)
     }
   }
 
   private fun fetchReleaseFromGitHubWeb(
+    ownerRepo: String,
     currentVersion: String,
     httpClient: OkHttpClient,
   ): AppUpdateInfo? {
+    val atomUrl = "https://github.com/$ownerRepo/releases.atom"
+    val latestWebUrl = "https://github.com/$ownerRepo/releases/latest"
+    val releasesPageUrl = "https://github.com/$ownerRepo/releases"
+
     val atomParsed =
       runCatching {
         val atomReq =
           Request.Builder()
-            .url(GITHUB_RELEASES_ATOM_URL)
+            .url(atomUrl)
             .header("Accept", "application/atom+xml,application/xml,text/xml;q=0.9,*/*;q=0.8")
             .header("User-Agent", "LiveTV/$currentVersion")
             .build()
@@ -298,7 +336,7 @@ object AppUpdateChecker {
           if (!resp.isSuccessful) return@runCatching null
           val xml = resp.body?.string().orEmpty()
           if (xml.isBlank()) return@runCatching null
-          parseReleasesAtomXml(xml, currentVersion)
+          parseReleasesAtomXml(xml, currentVersion, ownerRepo)
         }
       }.getOrNull()
 
@@ -310,7 +348,7 @@ object AppUpdateChecker {
         runCatching {
           val req =
             Request.Builder()
-              .url(GITHUB_RELEASES_LATEST_WEB_URL)
+              .url(latestWebUrl)
               .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
               .header("User-Agent", "LiveTV/$currentVersion")
               .build()
@@ -338,7 +376,7 @@ object AppUpdateChecker {
                 latestVersion = normalizeVersionString(currentVersion),
                 releaseName = "",
                 releaseNotes = "",
-                downloadUrl = GITHUB_RELEASES_PAGE_URL,
+                downloadUrl = releasesPageUrl,
                 hasUpdate = false,
                 isDirectApk = false,
                 noReleasesPublished = true,
@@ -363,7 +401,7 @@ object AppUpdateChecker {
       runCatching {
         val assetsReq =
           Request.Builder()
-            .url(buildExpandedAssetsUrl(resolvedTag))
+            .url(buildExpandedAssetsUrl(resolvedTag, ownerRepo))
             .header("Accept", "text/html,*/*;q=0.8")
             .header("X-Requested-With", "XMLHttpRequest")
             .header("User-Agent", "LiveTV/$currentVersion")
@@ -403,6 +441,7 @@ object AppUpdateChecker {
   internal fun parseReleasesAtomXml(
     xml: String,
     currentVersion: String,
+    ownerRepo: String = GITHUB_OWNER_REPO,
   ): Pair<AppUpdateInfo, String>? {
     if (xml.isBlank() || !xml.contains("<feed", ignoreCase = true)) return null
     val entryMatch = Regex("""(?is)<entry\b[^>]*>([\s\S]*?)</entry>""").find(xml)
@@ -411,7 +450,7 @@ object AppUpdateChecker {
         latestVersion = normalizeVersionString(currentVersion),
         releaseName = "",
         releaseNotes = "",
-        downloadUrl = GITHUB_RELEASES_PAGE_URL,
+        downloadUrl = "https://github.com/$ownerRepo/releases",
         hasUpdate = false,
         isDirectApk = false,
         noReleasesPublished = true,
@@ -464,11 +503,11 @@ object AppUpdateChecker {
       when {
         linkHref.startsWith("http") -> linkHref
         linkHref.startsWith("/") -> "https://github.com$linkHref"
-        else -> "https://github.com/$GITHUB_OWNER_REPO/releases/tag/$rawTag"
+        else -> "https://github.com/$ownerRepo/releases/tag/$rawTag"
       }
     val releaseUrl =
       if (isAllowedRepoUrl(candidateUrl)) candidateUrl
-      else "https://github.com/$GITHUB_OWNER_REPO/releases/tag/$rawTag"
+      else "https://github.com/$ownerRepo/releases/tag/$rawTag"
 
     return AppUpdateInfo(
       latestVersion = cleanVersion,
@@ -511,6 +550,7 @@ object AppUpdateChecker {
   internal fun parseReleaseListJson(
     jsonArrayString: String,
     currentVersion: String,
+    ownerRepo: String = GITHUB_OWNER_REPO,
   ): AppUpdateInfo? {
     val orgJsonCandidates =
       runCatching {
@@ -524,12 +564,13 @@ object AppUpdateChecker {
         candidates
       }.getOrNull()
 
+    val releasesUrl = "https://github.com/$ownerRepo/releases"
     if (orgJsonCandidates != null && orgJsonCandidates.isEmpty()) {
       return AppUpdateInfo(
         latestVersion = normalizeVersionString(currentVersion),
         releaseName = "",
         releaseNotes = "",
-        downloadUrl = GITHUB_RELEASES_PAGE_URL,
+        downloadUrl = releasesUrl,
         hasUpdate = false,
         isDirectApk = false,
         noReleasesPublished = true,
@@ -552,7 +593,7 @@ object AppUpdateChecker {
         latestVersion = normalizeVersionString(currentVersion),
         releaseName = "",
         releaseNotes = "",
-        downloadUrl = GITHUB_RELEASES_PAGE_URL,
+        downloadUrl = releasesUrl,
         hasUpdate = false,
         isDirectApk = false,
         noReleasesPublished = true,
