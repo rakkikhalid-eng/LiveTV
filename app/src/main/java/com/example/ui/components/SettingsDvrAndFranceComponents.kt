@@ -386,6 +386,7 @@ private fun franceChannelDisplayLabel(key: String): String =
     FranceTntStreamResolver.KEY_RMC_STORY -> "RMC Story"
     FranceTntStreamResolver.KEY_RMC_DECOUVERTE -> "RMC Découverte"
     FranceTntStreamResolver.KEY_CSTAR -> "CStar"
+    FranceTntStreamResolver.KEY_INFOSPORT -> "Infosport+"
     else -> key.uppercase()
   }
 

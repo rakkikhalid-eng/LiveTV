@@ -1440,6 +1440,15 @@ class PlaylistRepository(private val context: Context) {
     const val CATEGORY_NEWS = "News"
     const val CATEGORY_SNRT_MAROC = "SNRT Maroc"
     const val CATEGORY_FRANCE_TNT = "France TNT"
+    const val CATEGORY_SPORTS = "Sports"
+
+    val SPORTS_CHANNEL_IDS =
+      listOf(
+        "sports_bein_news",
+        "snrt_arryadia",
+        "fr_lequipe",
+        "fr_infosport",
+      )
 
     private val EPG_TVG_ALIASES: Map<String, List<String>> =
       mapOf(
@@ -1477,6 +1486,8 @@ class PlaylistRepository(private val context: Context) {
         "RMCStory.fr" to listOf("RMCStory.fr", "Numero23.fr", "fr_rmcstory"),
         "RMCDecouverte.fr" to listOf("RMCDecouverte.fr", "RMCDécouverte.fr", "fr_rmcdecouverte"),
         "CStar.fr" to listOf("CStar.fr", "CSTAR.fr", "D17.fr", "fr_cstar"),
+        "InfosportPlus.fr" to listOf("InfosportPlus.fr", "Infosport.fr", "fr_infosport"),
+        "beINNews.qa" to listOf("beINNews.qa", "beINSportsNews.qa", "sports_bein_news"),
       )
 
     val BUILT_IN_SNRT_CHANNELS: List<Channel> =
@@ -2052,8 +2063,40 @@ class PlaylistRepository(private val context: Context) {
         ),
       )
 
+    val BUILT_IN_SPORTS_CHANNELS: List<Channel> =
+      listOf(
+        Channel(
+          number = 46,
+          id = "sports_bein_news",
+          nameAr = "بين سبورت الإخبارية",
+          nameEn = "beIN Sports News",
+          logoUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/BeIN_Sports_logo.svg/320px-BeIN_Sports_logo.svg.png",
+          streamUrl = com.example.player.NewsStreamResolver.BEIN_NEWS_CANONICAL_PRIMARY,
+          backupStreamUrl = com.example.player.NewsStreamResolver.BEIN_NEWS_CANONICAL_BACKUP,
+          programTitle = "الأخبار الرياضية المباشرة والتغطيات الخاصة",
+          epgId = "beINNews.qa",
+          category = CATEGORY_SPORTS,
+          country = "QA",
+          status = "online",
+        ),
+        Channel(
+          number = 47,
+          id = "fr_infosport",
+          nameAr = "إنفوسبورت+",
+          nameEn = "Infosport+",
+          logoUrl = "https://fr.wikipedia.org/wiki/Special:FilePath/Infosport%2B_2015.svg?width=320",
+          streamUrl = com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PRIMARY,
+          backupStreamUrl = com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PARATV,
+          programTitle = "Toute l'actualité sportive en direct",
+          epgId = "InfosportPlus.fr",
+          category = CATEGORY_SPORTS,
+          country = "FR",
+          status = "online",
+        ),
+      )
+
     val INSTANT_FALLBACK_CHANNELS: List<Channel> =
-      (BASE_NEWS_CHANNELS + ALL_BUILT_IN_MOROCCAN_CHANNELS + BUILT_IN_FRANCE_TNT_CHANNELS)
+      (BASE_NEWS_CHANNELS + ALL_BUILT_IN_MOROCCAN_CHANNELS + BUILT_IN_FRANCE_TNT_CHANNELS + BUILT_IN_SPORTS_CHANNELS)
         .mapIndexed { index, ch ->
           ch.copy(number = index + 1)
         }
@@ -2074,6 +2117,10 @@ class PlaylistRepository(private val context: Context) {
           trimmed.equals("tnt", ignoreCase = true) ||
           trimmed.equals("tnt france", ignoreCase = true) ||
           trimmed.equals("tnt الفرنسية", ignoreCase = true) -> CATEGORY_FRANCE_TNT
+        trimmed.equals(CATEGORY_SPORTS, ignoreCase = true) ||
+          trimmed.equals("sport", ignoreCase = true) ||
+          trimmed.equals("الرياضية", ignoreCase = true) ||
+          trimmed.equals("رياضة", ignoreCase = true) -> CATEGORY_SPORTS
         else -> trimmed
       }
     }
@@ -2333,8 +2380,16 @@ class PlaylistRepository(private val context: Context) {
           normUrl !in existingUrls && normId !in existingIds && normEpg !in existingIds
         }
 
+      val missingSports =
+        BUILT_IN_SPORTS_CHANNELS.filter { ch ->
+          val normUrl = normalizeStreamUrl(ch.streamUrl)
+          val normId = ch.id.trim().lowercase(Locale.US)
+          val normEpg = ch.epgId.trim().lowercase(Locale.US)
+          normUrl !in existingUrls && normId !in existingIds && normEpg !in existingIds
+        }
+
       val merged =
-        (upgradedWithAlJazeeraNow + missingMoroccan + missingFranceTnt).mapIndexed { idx, channel ->
+        (upgradedWithAlJazeeraNow + missingMoroccan + missingFranceTnt + missingSports).mapIndexed { idx, channel ->
           channel.copy(number = idx + 1)
         }
       return data.copy(channels = merged)
@@ -2400,6 +2455,12 @@ class PlaylistRepository(private val context: Context) {
               AppLanguage.FRENCH -> listOf("L'Équipe de Greg", "L'Équipe du Soir", "Compétitions en direct", "Journal des sports", "Magazines L'Équipe")
               AppLanguage.ENGLISH -> listOf("L'Équipe Live Desk", "Sports Highlights", "European Football Debate", "Sports News", "L'Équipe Broadcast")
             }
+          "fr_infosport" ->
+            when (language) {
+              AppLanguage.ARABIC -> listOf("موجز الأخبار الرياضية", "إنفوسبورت+ مباشر", "آخر أخبار البطولات", "استوديو التحليل الرياضي", "حصاد الرياضة")
+              AppLanguage.FRENCH -> listOf("Le Journal des Sports", "Infosport+ En Direct", "L'essentiel du sport", "Débats & Résultats", "Le Grand Journal Sportif")
+              AppLanguage.ENGLISH -> listOf("Sports News Flash", "Infosport+ Live", "Top League Updates", "Sports Desk Analysis", "Evening Sports Wrap")
+            }
           "fr_bfmbusiness" ->
             when (language) {
               AppLanguage.ARABIC -> listOf("أسواق المال والأعمال", "أخبار الاقتصاد الفرنسي والأوروبي", "حوار الشركات", "تداول البورصة", "مباشر BFM Business")
@@ -2412,6 +2473,14 @@ class PlaylistRepository(private val context: Context) {
               AppLanguage.FRENCH -> listOf("Le Journal en direct", "L'info en continu", "Édition spéciale & débats", "Économie & France", "Le Grand Soir")
               AppLanguage.ENGLISH -> listOf("France TNT Live News", "Continuous News Desk", "French & European Affairs", "Economy & Society", "Evening Edition")
             }
+        }
+      }
+
+      if (channel.id == "sports_bein_news") {
+        return when (language) {
+          AppLanguage.ARABIC -> listOf("النشرة الرياضية الرئيسية", "الحصاد الرياضي اليومي", "تغطية خاصة لأبرز الدوريات", "موجز أخبار الرياضة", "بث بين سبورت الإخبارية")
+          AppLanguage.FRENCH -> listOf("Journal sportif beIN", "Le Grand Résumé", "Spécial Ligues Majeures", "Flash Infos Sport", "beIN Sports News Direct")
+          AppLanguage.ENGLISH -> listOf("beIN Sports News Bulletin", "Daily Sports Harvest", "Top Leagues Special", "Sports News Flash", "beIN Sports News Live")
         }
       }
 

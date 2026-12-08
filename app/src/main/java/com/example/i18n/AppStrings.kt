@@ -291,6 +291,37 @@ interface AppStrings {
   val startupUpdateAlwaysInSettingsHint: String
   val startupUpdateNowButton: String
   val startupUpdateIgnoreButton: String
+  val sportsCategory: String
+  val drawerCategoriesToggle: String
+  val catchupMenuLabel: String
+  val catchupTitle: String
+  val catchupSubtitle: String
+  val catchupChannelsTitle: String
+  val catchupShowsTitle: String
+  val catchupEpisodesTitle: String
+  val catchupLoadingShows: String
+  val catchupLoadingEpisodes: String
+  val catchupResolvingVideo: String
+  val catchupNoEpisodes: String
+  val catchupPlayEpisodeButton: String
+  val catchupBackToEpisodes: String
+  val catchupRefreshButton: String
+  val catchupEpisodeResolveFailed: String
+  val catchupAuthRequiredHint: String
+  val catchupAccountSettingsTooltip: (String) -> String
+  val aj360AccountDialogTitle: String
+  val aj360AccountDialogSubtitle: String
+  val aj360AccountEmailLabel: String
+  val aj360AccountPasswordLabel: String
+  val aj360AccountManualSessionLabel: String
+  val aj360AccountSignInButton: String
+  val aj360AccountSigningIn: String
+  val aj360AccountSignOutButton: String
+  val aj360AccountConnectedStatus: (String) -> String
+  val aj360AccountSignedOutStatus: String
+  val aj360AccountInvalidInput: String
+  val aj360AccountSignInSuccess: String
+  val aj360AccountSignInFailed: String
 }
 
 object AppStringsProvider {
@@ -611,6 +642,37 @@ private object EnglishStrings : AppStrings {
     "Note: If you ignore this now, the update always remains available inside the app via Settings → Diagnostics."
   override val startupUpdateNowButton = "Update App"
   override val startupUpdateIgnoreButton = "Ignore"
+  override val sportsCategory = "Sports"
+  override val drawerCategoriesToggle = "Categories"
+  override val catchupMenuLabel = "Catchup"
+  override val catchupTitle = "Catchup & Replay"
+  override val catchupSubtitle = "Famous programs & news bulletins directly in-app"
+  override val catchupChannelsTitle = "Channels"
+  override val catchupShowsTitle = "Programs"
+  override val catchupEpisodesTitle = "Episodes & Broadcasts"
+  override val catchupLoadingShows = "Loading programs…"
+  override val catchupLoadingEpisodes = "Loading latest episodes…"
+  override val catchupResolvingVideo = "Resolving playable video stream…"
+  override val catchupNoEpisodes = "No episodes available right now. Tap Refresh to try again."
+  override val catchupPlayEpisodeButton = "Play"
+  override val catchupBackToEpisodes = "Back to Catchup"
+  override val catchupRefreshButton = "Refresh"
+  override val catchupEpisodeResolveFailed = "Could not extract a direct video stream for this episode."
+  override val catchupAuthRequiredHint = "This Al Jazeera 360 video requires signing in via the small settings icon next to Al Jazeera."
+  override val catchupAccountSettingsTooltip: (String) -> String = { name -> "$name account settings" }
+  override val aj360AccountDialogTitle = "Al Jazeera 360 Account"
+  override val aj360AccountDialogSubtitle = "Sign in to access full Al Jazeera 360 replay programs inside the app."
+  override val aj360AccountEmailLabel = "Email or Username"
+  override val aj360AccountPasswordLabel = "Password"
+  override val aj360AccountManualSessionLabel = "Optional Session Cookie / Bearer Token"
+  override val aj360AccountSignInButton = "Sign In & Save"
+  override val aj360AccountSigningIn = "Signing in…"
+  override val aj360AccountSignOutButton = "Sign Out"
+  override val aj360AccountConnectedStatus: (String) -> String = { email -> "Connected as $email" }
+  override val aj360AccountSignedOutStatus = "Not signed in (using public streams)"
+  override val aj360AccountInvalidInput = "Enter your email and password (or paste a session token)."
+  override val aj360AccountSignInSuccess = "Signed in to Al Jazeera 360"
+  override val aj360AccountSignInFailed = "Could not verify credentials automatically. Check your email/password or paste a session token."
 }
 
 private object ArabicStrings : AppStrings {
@@ -919,6 +981,37 @@ private object ArabicStrings : AppStrings {
     "ملاحظة: إذا اخترت التجاهل الآن، سيبقى التحديث متاحاً دائماً داخل التطبيق عبر الإعدادات ← التشخيص."
   override val startupUpdateNowButton = "تحديث التطبيق"
   override val startupUpdateIgnoreButton = "تجاهل"
+  override val sportsCategory = "الرياضية"
+  override val drawerCategoriesToggle = "كاتغوري"
+  override val catchupMenuLabel = "كاتش أب"
+  override val catchupTitle = "كاتش أب (برامج وإعادات)"
+  override val catchupSubtitle = "أشهر برامج القنوات ونشرات الأخبار بالتشغيل المباشر داخل التطبيق"
+  override val catchupChannelsTitle = "القنوات"
+  override val catchupShowsTitle = "البرامج"
+  override val catchupEpisodesTitle = "الحلقات والنشرات"
+  override val catchupLoadingShows = "جاري جلب البرامج…"
+  override val catchupLoadingEpisodes = "جاري جلب أحدث الحلقات من الموقع الرسمي…"
+  override val catchupResolvingVideo = "جاري تجهيز رابط الفيديو للتشغيل…"
+  override val catchupNoEpisodes = "لا توجد حلقات متاحة حالياً. اضغط على تحديث للمحاولة مجدداً."
+  override val catchupPlayEpisodeButton = "تشغيل"
+  override val catchupBackToEpisodes = "العودة إلى كاتش أب"
+  override val catchupRefreshButton = "تحديث"
+  override val catchupEpisodeResolveFailed = "تعذر استخراج رابط الفيديو المباشر لهذه الحلقة."
+  override val catchupAuthRequiredHint = "هذا الفيديو على الجزيرة 360 يتطلب تسجيل الدخول عبر أيقونة الإعدادات الصغيرة بجانب قناة الجزيرة."
+  override val catchupAccountSettingsTooltip: (String) -> String = { name -> "إعدادات حساب $name" }
+  override val aj360AccountDialogTitle = "حساب الجزيرة 360 (Al Jazeera 360)"
+  override val aj360AccountDialogSubtitle = "سجّل الدخول بحسابك لفتح برامج وحلقات الجزيرة 360 داخل التطبيق."
+  override val aj360AccountEmailLabel = "البريد الإلكتروني أو اسم المستخدم"
+  override val aj360AccountPasswordLabel = "كلمة المرور"
+  override val aj360AccountManualSessionLabel = "أو ألصق Session Cookie / Bearer Token (اختياري)"
+  override val aj360AccountSignInButton = "تسجيل الدخول وحفظ الجلسة"
+  override val aj360AccountSigningIn = "جاري تسجيل الدخول…"
+  override val aj360AccountSignOutButton = "تسجيل الخروج"
+  override val aj360AccountConnectedStatus: (String) -> String = { email -> "متصل بالحساب: $email" }
+  override val aj360AccountSignedOutStatus = "غير مسجل الدخول (يعمل بالبث العام المتاح)"
+  override val aj360AccountInvalidInput = "يرجى إدخال البريد الإلكتروني وكلمة المرور أو لصق رمز الجلسة."
+  override val aj360AccountSignInSuccess = "تم تسجيل الدخول في الجزيرة 360 بنجاح"
+  override val aj360AccountSignInFailed = "تعذر تسجيل الدخول التلقائي. تأكد من البيانات أو أضف رمز الجلسة."
 }
 
 private object FrenchStrings : AppStrings {
@@ -1227,4 +1320,35 @@ private object FrenchStrings : AppStrings {
     "Remarque : si vous ignorez maintenant, la mise à jour reste toujours disponible dans Paramètres → Diagnostics."
   override val startupUpdateNowButton = "Mettre à jour"
   override val startupUpdateIgnoreButton = "Ignorer"
+  override val sportsCategory = "Sport"
+  override val drawerCategoriesToggle = "Catégories"
+  override val catchupMenuLabel = "Replay"
+  override val catchupTitle = "Replay & Émissions"
+  override val catchupSubtitle = "Émissions populaires et journaux en lecture directe dans l'app"
+  override val catchupChannelsTitle = "Chaînes"
+  override val catchupShowsTitle = "Émissions"
+  override val catchupEpisodesTitle = "Épisodes & Journaux"
+  override val catchupLoadingShows = "Chargement des émissions…"
+  override val catchupLoadingEpisodes = "Chargement des derniers épisodes…"
+  override val catchupResolvingVideo = "Préparation du flux vidéo…"
+  override val catchupNoEpisodes = "Aucun épisode disponible pour le moment. Appuyez sur Actualiser."
+  override val catchupPlayEpisodeButton = "Lire"
+  override val catchupBackToEpisodes = "Retour au Replay"
+  override val catchupRefreshButton = "Actualiser"
+  override val catchupEpisodeResolveFailed = "Impossible d'extraire un flux vidéo direct pour cet épisode."
+  override val catchupAuthRequiredHint = "Cette vidéo Al Jazeera 360 nécessite une connexion via la petite icône paramètres à côté d'Al Jazeera."
+  override val catchupAccountSettingsTooltip: (String) -> String = { name -> "Paramètres du compte $name" }
+  override val aj360AccountDialogTitle = "Compte Al Jazeera 360"
+  override val aj360AccountDialogSubtitle = "Connectez-vous pour lire les programmes Al Jazeera 360 directement dans l'application."
+  override val aj360AccountEmailLabel = "E-mail ou identifiant"
+  override val aj360AccountPasswordLabel = "Mot de passe"
+  override val aj360AccountManualSessionLabel = "Cookie de session / Bearer Token (optionnel)"
+  override val aj360AccountSignInButton = "Se connecter"
+  override val aj360AccountSigningIn = "Connexion…"
+  override val aj360AccountSignOutButton = "Se déconnecter"
+  override val aj360AccountConnectedStatus: (String) -> String = { email -> "Connecté : $email" }
+  override val aj360AccountSignedOutStatus = "Non connecté (flux publics)"
+  override val aj360AccountInvalidInput = "Saisissez votre e-mail et mot de passe ou un jeton de session."
+  override val aj360AccountSignInSuccess = "Connecté à Al Jazeera 360"
+  override val aj360AccountSignInFailed = "Échec de la connexion automatique. Vérifiez vos identifiants ou ajoutez un jeton."
 }

@@ -110,6 +110,8 @@ class App : Application(), ImageLoaderFactory {
             host.endsWith("rmcdecouverte.com") ||
             host.endsWith("cstar.fr") ||
             host.endsWith("mycanal.fr") ||
+            host.endsWith("canalplus.com") ||
+            urlStr.contains("infosport", ignoreCase = true) ||
             host.endsWith("dailymotion.com") ||
             host.endsWith("dmxleo.com") ||
             host.endsWith("dmcdn.net") ||
@@ -210,6 +212,22 @@ class App : Application(), ImageLoaderFactory {
               urlStr.contains("bbc_arabic", ignoreCase = true) ||
                 urlStr.contains("bbc:pips", ignoreCase = true)
               ))
+        val needsInfosportHeaders =
+          host.endsWith("canalplus.com") ||
+            host.endsWith("mycanal.fr") ||
+            urlStr.contains("infosport", ignoreCase = true)
+        val needsBeinHeaders =
+          host.endsWith("beinsports.com") ||
+            host.endsWith("kwikmotion.com") ||
+            urlStr.contains("beinsports", ignoreCase = true)
+        val needsAlJazeera360Headers =
+          host.endsWith("aljazeera360.com") ||
+            host.endsWith("aljazeera.net") ||
+            host.endsWith("getaj.net")
+        val needsYoutubeHeaders =
+          host.endsWith("youtube.com") ||
+            host.endsWith("youtu.be") ||
+            host.endsWith("googlevideo.com")
 
         if (!hasExplicitReferer && !isProxied) {
           when {
@@ -280,6 +298,22 @@ class App : Application(), ImageLoaderFactory {
             needsBbcHeaders -> {
               builder.header("Referer", "https://www.bbc.com/")
               builder.header("Origin", "https://www.bbc.com")
+            }
+            needsInfosportHeaders -> {
+              builder.header("Referer", "https://www.canalplus.com/")
+              builder.header("Origin", "https://www.canalplus.com")
+            }
+            needsBeinHeaders -> {
+              builder.header("Referer", "https://www.beinsports.com/")
+              builder.header("Origin", "https://www.beinsports.com")
+            }
+            needsAlJazeera360Headers -> {
+              builder.header("Referer", "https://www.aljazeera360.com/")
+              builder.header("Origin", "https://www.aljazeera360.com")
+            }
+            needsYoutubeHeaders -> {
+              builder.header("Referer", "https://www.youtube.com/")
+              builder.header("Origin", "https://www.youtube.com")
             }
           }
         }

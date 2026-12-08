@@ -21,12 +21,12 @@ import org.robolectric.annotation.Config
 class PlaylistRepositoryTest {
 
   @Test
-  fun `loads all 45 bundled direct channels across categories without removed channels`() = runTest {
+  fun `loads all 47 bundled direct channels across categories without removed channels`() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = PlaylistRepository(context)
     val playlist = repo.loadCachedOrBundledPlaylist()
 
-    assertEquals(45, playlist.channels.size)
+    assertEquals(47, playlist.channels.size)
     assertEquals("https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz", playlist.epgUrl)
     assertEquals("aljazeera_ar", playlist.channels[0].id)
     assertEquals("الجزيرة", playlist.channels[0].nameAr)
@@ -40,6 +40,10 @@ class PlaylistRepositoryTest {
     assertEquals("fr_tf1", playlist.channels[33].id)
     assertEquals("fr_m6", playlist.channels[34].id)
     assertEquals("fr_cstar", playlist.channels[44].id)
+    assertEquals("sports_bein_news", playlist.channels[45].id)
+    assertEquals("Sports", playlist.channels[45].category)
+    assertEquals("fr_infosport", playlist.channels[46].id)
+    assertEquals("Sports", playlist.channels[46].category)
     assertFalse(
       playlist.channels.any {
         it.id == "fr_lcp" || it.id == "fr_publicsenat" || it.id == "fr_kto"

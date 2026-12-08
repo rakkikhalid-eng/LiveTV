@@ -60,6 +60,7 @@ object FranceTntStreamResolver {
   const val KEY_RMC_STORY = "fr_rmcstory"
   const val KEY_RMC_DECOUVERTE = "fr_rmcdecouverte"
   const val KEY_CSTAR = "fr_cstar"
+  const val KEY_INFOSPORT = "fr_infosport"
 
   val FRANCE_TV_GROUP_KEYS = listOf(KEY_FRANCE2, KEY_FRANCE3, KEY_FRANCE4, KEY_FRANCE5, KEY_FRANCEINFO)
   val TF1_GROUP_KEYS = listOf(KEY_TF1, KEY_TMC, KEY_TFX, KEY_LCI)
@@ -72,6 +73,7 @@ object FranceTntStreamResolver {
       KEY_TV5_FBS,
       KEY_TV5_INFO,
       KEY_LEQUIPE,
+      KEY_INFOSPORT,
       KEY_RMC_STORY,
       KEY_RMC_DECOUVERTE,
       KEY_CSTAR,
@@ -159,6 +161,11 @@ object FranceTntStreamResolver {
     "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/rmc/rmcdecouverte.m3u8"
   const val CANONICAL_CSTAR_PRIMARY =
     "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/cstar-dm.m3u8"
+  const val CANONICAL_INFOSPORT_REDGE =
+    "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/infosport/live.livx/playlist.m3u8"
+  const val CANONICAL_INFOSPORT_PARATV =
+    "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/infosport-dm.m3u8"
+  const val CANONICAL_INFOSPORT_PRIMARY = CANONICAL_INFOSPORT_REDGE
 
   const val IPTV_ORG_FR_M3U_URL = "https://iptv-org.github.io/iptv/countries/fr.m3u"
   const val IPTV_ORG_FRA_M3U_URL = "https://iptv-org.github.io/iptv/languages/fra.m3u"
@@ -170,8 +177,10 @@ object FranceTntStreamResolver {
     "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/playlists/paratv/main/paratv.m3u"
   const val PARATV_RMC_BFM_M3U_URL =
     "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/playlists/paratv/group/rmc-bfm/rmc-bfm.m3u"
+  const val PARATV_CANALPLUS_M3U_URL =
+    "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/playlists/paratv/group/canalplus/canalplus.m3u"
 
-  private val PARATV_M3U_SOURCES = listOf(PARATV_MAIN_M3U_URL, PARATV_RMC_BFM_M3U_URL)
+  private val PARATV_M3U_SOURCES = listOf(PARATV_MAIN_M3U_URL, PARATV_RMC_BFM_M3U_URL, PARATV_CANALPLUS_M3U_URL)
   private val OTHER_M3U_SOURCES =
     listOf(FREE_TV_FR_M3U_URL, SCHUMIJO_FR_M3U_URL, IPTV_ORG_FR_M3U_URL, IPTV_ORG_FRA_M3U_URL)
 
@@ -509,6 +518,24 @@ object FranceTntStreamResolver {
         referer = "https://www.dailymotion.com/",
         isFastStaticCdn = false,
       ),
+      ChannelSpec(
+        key = KEY_INFOSPORT,
+        pageUrls = listOf("https://www.canalplus.com/chaines/infosportplus", "https://www.dailymotion.com/infosportplus"),
+        dailymotionProfiles = listOf("infosportplus", "CANALPLUS"),
+        dailymotionIds = emptyList(),
+        staticCandidates = listOf(
+          CANONICAL_INFOSPORT_REDGE,
+          "https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/infosport/live.livx/playlist.m3u8",
+          "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/infosport_fr/live.livx/playlist.m3u8",
+          "https://n-5-2.eu.cdn-redge.media/livehls/oeu/mt/live/infosport_fr/live.livx/playlist.m3u8",
+          CANONICAL_INFOSPORT_PARATV,
+          "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/infosportplus.m3u8",
+          "https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/infosport.m3u8",
+          "https://hls-m010.live-lv3.canalplus-cdn.net/live/disk/infosportplus-clair-hd/ios-v3-hd-clair/infosportplus-clair-hd.m3u8",
+        ),
+        referer = "https://www.canalplus.com/",
+        isFastStaticCdn = false,
+      ),
     ).associateBy { it.key }
 
   private data class CachedEntry(
@@ -600,6 +627,8 @@ object FranceTntStreamResolver {
         KEY_RMC_DECOUVERTE
       id.contains("cstar") || epg.startsWith("cstar.") || url.contains("cstar") || nameEn == "cstar" ->
         KEY_CSTAR
+      id.contains("infosport") || epg.contains("infosport") || url.contains("infosport") || nameEn.contains("infosport") ->
+        KEY_INFOSPORT
       id.contains("euronews") || epg.contains("euronews") || url.contains("euronews") || nameEn.contains("euronews") ->
         KEY_EURONEWS_FR
       else -> null
@@ -930,6 +959,8 @@ object FranceTntStreamResolver {
         KEY_RMC_DECOUVERTE
       normId.startsWith("cstar.") || normName == "cstar" ->
         KEY_CSTAR
+      normId.startsWith("infosport") || normUrl.contains("infosport") || normName.contains("infosport") ->
+        KEY_INFOSPORT
       (normId.startsWith("euronews") && normId.contains("fr")) || normUrl.contains("euronews-fr") || normUrl.contains("fr_stream.m3u8") || normName == "euronews french" || normName == "euronews français" ->
         KEY_EURONEWS_FR
       else -> null

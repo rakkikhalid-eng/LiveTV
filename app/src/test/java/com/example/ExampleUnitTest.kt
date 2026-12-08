@@ -216,8 +216,8 @@ class ExampleUnitTest {
           channels = listOf(newsCh, staleSnrt, stale2m, slowMedi1),
         )
       )
-    assertEquals(36, mergedOnce.channels.size)
-    assertEquals((1..36).toList(), mergedOnce.channels.map { it.number })
+    assertEquals(38, mergedOnce.channels.size)
+    assertEquals((1..38).toList(), mergedOnce.channels.map { it.number })
     val upgradedAoula = mergedOnce.channels.first { it.id == "snrt_al_aoula" }
     assertTrue(upgradedAoula.streamUrl.contains("easybroadcast.io"))
     assertFalse(upgradedAoula.logoUrl.contains("assets/img/channels"))
@@ -231,7 +231,7 @@ class ExampleUnitTest {
     assertEquals(MoroccanPartnerResolver.CANONICAL_MEDI1TV_PRIMARY, upgradedMedi1.streamUrl)
 
     val mergedTwice = PlaylistRepository.ensureBuiltInSnrtChannels(mergedOnce)
-    assertEquals(36, mergedTwice.channels.size)
+    assertEquals(38, mergedTwice.channels.size)
   }
 
   @Test
@@ -1567,10 +1567,11 @@ class ExampleUnitTest {
         FranceTntStreamResolver.NEWS_INFO_GROUP_KEYS +
         FranceTntStreamResolver.CULTURE_SPORTS_GROUP_KEYS
 
-    assertEquals(25, groupedKeys.size)
-    assertEquals(25, groupedKeys.distinct().size)
+    assertEquals(26, groupedKeys.size)
+    assertEquals(26, groupedKeys.distinct().size)
     val builtInKeys =
-      PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS.mapNotNull { FranceTntStreamResolver.canonicalKeyFor(it) }
+      (PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS + PlaylistRepository.BUILT_IN_SPORTS_CHANNELS)
+        .mapNotNull { FranceTntStreamResolver.canonicalKeyFor(it) }
     assertEquals(builtInKeys.toSet(), groupedKeys.toSet())
 
     val proxyPrefs =
