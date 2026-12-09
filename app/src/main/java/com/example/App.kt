@@ -71,7 +71,7 @@ class App : Application(), ImageLoaderFactory {
           when {
             explicitUa.isNotEmpty() -> explicitUa
             host.endsWith("wikimedia.org") || host.endsWith("wikipedia.org") ->
-              "LiveTV/2.2 (https://github.com/rakki.khalid/LiveTV)"
+              "LiveTV/${BuildConfig.VERSION_NAME} (https://github.com/rakki.khalid/LiveTV)"
             else -> AppConstants.STREAM_USER_AGENT
           }
 
