@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
@@ -47,11 +46,11 @@ fun ChannelLogoBadge(
   val strings = LocalAppStrings.current
   val context = LocalContext.current
   val density = LocalDensity.current
-  val sizePx = remember(size, density) { with(density) { size.roundToPx().coerceAtLeast(48) } }
+  val sizePx = remember(size, density) { with(density) { size.roundToPx().coerceIn(48, 96) } }
   val shape = if (isCircular) CircleShape else RoundedCornerShape(14.dp)
   val borderColor = if (isHighlighted) Color.White else BroadcastBorder
-  val cacheEnabled by LogoCacheManager.enabledFlow.collectAsStateWithLifecycle()
-  val cacheRevision by LogoCacheManager.cacheRevision.collectAsStateWithLifecycle()
+  val cacheEnabled = LogoCacheManager.enabledFlow.value
+  val cacheRevision = LogoCacheManager.cacheRevision.value
   val resolvedModel =
     remember(logoUrl, cacheEnabled, cacheRevision, context) {
       LogoCacheManager.resolveModel(context, logoUrl)

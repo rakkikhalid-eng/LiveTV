@@ -51,11 +51,7 @@ object AppConstants {
   const val KEY_UI_FOCUS_SOUND_ENABLED = "ui_focus_sound_enabled"
   const val KEY_SHOW_PLAYER_TOP_ICONS = "show_player_top_icons"
   const val KEY_SAVE_LOGOS_LOCALLY = "save_logos_locally"
-  const val KEY_ALJAZEERA360_EMAIL = "aljazeera360_email"
-  const val KEY_ALJAZEERA360_DISPLAY_NAME = "aljazeera360_display_name"
-  const val KEY_ALJAZEERA360_TOKEN = "aljazeera360_token"
-  const val KEY_ALJAZEERA360_COOKIES = "aljazeera360_cookies"
-  const val KEY_CATCHUP_SORT_ORDER = "catchup_sort_order"
+  const val KEY_APP_THEME_MODE = "app_theme_mode"
 
   const val STREAM_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

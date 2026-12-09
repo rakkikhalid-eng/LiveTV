@@ -216,8 +216,8 @@ class ExampleUnitTest {
           channels = listOf(newsCh, staleSnrt, stale2m, slowMedi1),
         )
       )
-    assertEquals(56, mergedOnce.channels.size)
-    assertEquals((1..56).toList(), mergedOnce.channels.map { it.number })
+    assertEquals(104, mergedOnce.channels.size)
+    assertEquals((1..mergedOnce.channels.size).toList(), mergedOnce.channels.map { it.number })
     val upgradedAoula = mergedOnce.channels.first { it.id == "snrt_al_aoula" }
     assertTrue(upgradedAoula.streamUrl.contains("easybroadcast.io"))
     assertFalse(upgradedAoula.logoUrl.contains("assets/img/channels"))
@@ -231,7 +231,7 @@ class ExampleUnitTest {
     assertEquals(MoroccanPartnerResolver.CANONICAL_MEDI1TV_PRIMARY, upgradedMedi1.streamUrl)
 
     val mergedTwice = PlaylistRepository.ensureBuiltInSnrtChannels(mergedOnce)
-    assertEquals(56, mergedTwice.channels.size)
+    assertEquals(104, mergedTwice.channels.size)
   }
 
   @Test
@@ -245,7 +245,8 @@ class ExampleUnitTest {
     assertTrue(CategoryKeys.NEWS in state.availableCategories)
     assertTrue(CategoryKeys.SNRT_MAROC in state.availableCategories)
     assertTrue(CategoryKeys.FRANCE_TNT in state.availableCategories)
-    assertEquals(6, state.sidebarChannels.size)
+    assertTrue(CategoryKeys.VAVOO in state.availableCategories)
+    assertEquals(7, state.sidebarChannels.size)
     assertTrue(
       state.sidebarChannels.none {
         it.id.startsWith("snrt_") || it.id.startsWith("ma_") || it.id.startsWith("fr_")
@@ -261,7 +262,7 @@ class ExampleUnitTest {
     assertTrue(snrtOnlyState.sidebarChannels.any { it.id == "ma_medi1tv" })
 
     val franceOnlyState = state.copy(selectedCategory = CategoryKeys.FRANCE_TNT)
-    assertEquals(43, franceOnlyState.sidebarChannels.size)
+    assertEquals(44, franceOnlyState.sidebarChannels.size)
     assertFalse(franceOnlyState.sidebarChannels.any { it.id == "fr_kto" })
     assertTrue(
       franceOnlyState.sidebarChannels.all { it.category == PlaylistRepository.CATEGORY_FRANCE_TNT }
@@ -738,7 +739,7 @@ class ExampleUnitTest {
     assertEquals(9, marocOrdered.size)
 
     val franceOrdered = reordered.filter { it.category == PlaylistRepository.CATEGORY_FRANCE_TNT }
-    assertEquals(43, franceOrdered.size)
+    assertEquals(44, franceOrdered.size)
   }
 
   @Test
@@ -875,7 +876,7 @@ class ExampleUnitTest {
     val all = PlaylistRepository.INSTANT_FALLBACK_CHANNELS
     val franceState = MubasherUiState(channels = all, selectedCategory = CategoryKeys.FRANCE_TNT)
     val franceFirstGlobalIdx = all.indexOfFirst { it.id == "fr_france24" }
-    val franceLastGlobalIdx = all.indexOfFirst { it.id == "fr_canalplus_sport360" }
+    val franceLastGlobalIdx = all.indexOfFirst { it.id == franceState.sidebarChannels.last().id }
 
     // From last channel of France TNT, Next must wrap back to first channel of France TNT (NOT News index 0)
     assertEquals(
@@ -1031,7 +1032,7 @@ class ExampleUnitTest {
       // GitHub API release checks always bypass user proxy
       assertEquals(
         java.net.Proxy.NO_PROXY,
-        DynamicNetworkProxySelector.select(java.net.URI("https://api.github.com/repos/rakki.khalid/LiveTV/releases/latest"))[0],
+        DynamicNetworkProxySelector.select(java.net.URI("https://api.github.com/repos/rakkikhalid-eng/LiveTV/releases/latest"))[0],
       )
 
       // 3. When proxyFranceTntOnly = false with SOCKS5, non-France channels also use SOCKS proxy
@@ -1099,11 +1100,11 @@ class ExampleUnitTest {
         "tag_name": "v1.2",
         "name": "LiveTV v1.2",
         "body": "Bug fixes and TNT improvements",
-        "html_url": "https://github.com/rakki.khalid/LiveTV/releases/tag/v1.2",
+        "html_url": "https://github.com/rakkikhalid-eng/LiveTV/releases/tag/v1.2",
         "assets": [
           {
             "name": "LiveTV-v1.2.apk",
-            "browser_download_url": "https://github.com/rakki.khalid/LiveTV/releases/download/v1.2/LiveTV-v1.2.apk"
+            "browser_download_url": "https://github.com/rakkikhalid-eng/LiveTV/releases/download/v1.2/LiveTV-v1.2.apk"
           }
         ]
       }
@@ -1112,7 +1113,7 @@ class ExampleUnitTest {
     assertEquals("1.2", info.latestVersion)
     assertTrue(info.hasUpdate)
     assertEquals(
-      "https://github.com/rakki.khalid/LiveTV/releases/download/v1.2/LiveTV-v1.2.apk",
+      "https://github.com/rakkikhalid-eng/LiveTV/releases/download/v1.2/LiveTV-v1.2.apk",
       info.downloadUrl,
     )
   }
@@ -1375,7 +1376,15 @@ class ExampleUnitTest {
       )
     val state = MubasherUiState(channels = sampleChannels)
     assertEquals(
-      listOf(CategoryKeys.ALL, CategoryKeys.FAVORITES, CategoryKeys.RECORDINGS, "News", "France TNT"),
+      listOf(
+        CategoryKeys.ALL,
+        CategoryKeys.FAVORITES,
+        CategoryKeys.RECORDINGS,
+        CategoryKeys.NEWS,
+        CategoryKeys.SNRT_MAROC,
+        CategoryKeys.FRANCE_TNT,
+        CategoryKeys.VAVOO,
+      ),
       state.availableCategories,
     )
     assertEquals(
@@ -1458,11 +1467,11 @@ class ExampleUnitTest {
         "tag_name": "v1.3",
         "name": "LiveTV 1.3",
         "body": "Bug fixes",
-        "html_url": "https://github.com/rakki.khalid/LiveTV/releases/tag/v1.3",
+        "html_url": "https://github.com/rakkikhalid-eng/LiveTV/releases/tag/v1.3",
         "assets": [
           {
             "name": "LiveTV-v1.3.apk",
-            "browser_download_url": "https://github.com/rakki.khalid/LiveTV/releases/download/v1.3/LiveTV-v1.3.apk"
+            "browser_download_url": "https://github.com/rakkikhalid-eng/LiveTV/releases/download/v1.3/LiveTV-v1.3.apk"
           }
         ]
       }
@@ -1471,21 +1480,21 @@ class ExampleUnitTest {
     val apkInfo = AppUpdateChecker.parseLatestReleaseJson(withApkJson, "1.2")
     assertTrue(apkInfo.hasUpdate)
     assertTrue(apkInfo.isDirectApk)
-    assertEquals("https://github.com/rakki.khalid/LiveTV/releases/download/v1.3/LiveTV-v1.3.apk", apkInfo.downloadUrl)
+    assertEquals("https://github.com/rakkikhalid-eng/LiveTV/releases/download/v1.3/LiveTV-v1.3.apk", apkInfo.downloadUrl)
 
     val withoutApkJson =
       """
       {
         "tag_name": "v1.3",
         "name": "LiveTV 1.3",
-        "html_url": "https://github.com/rakki.khalid/LiveTV/releases/tag/v1.3",
+        "html_url": "https://github.com/rakkikhalid-eng/LiveTV/releases/tag/v1.3",
         "assets": []
       }
       """.trimIndent()
     val htmlInfo = AppUpdateChecker.parseLatestReleaseJson(withoutApkJson, "1.2")
     assertTrue(htmlInfo.hasUpdate)
     assertFalse(htmlInfo.isDirectApk)
-    assertEquals("https://github.com/rakki.khalid/LiveTV/releases/tag/v1.3", htmlInfo.downloadUrl)
+    assertEquals("https://github.com/rakkikhalid-eng/LiveTV/releases/tag/v1.3", htmlInfo.downloadUrl)
   }
 
   @Test
@@ -1559,7 +1568,7 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun all44FrenchChannelsCoveredAcross6SettingsGroupsAndRedgeBypassWorks() {
+  fun allFrenchAndVavooChannelsCoveredAcross6SettingsGroupsAndRedgeBypassWorks() {
     val groupedKeys =
       FranceTntStreamResolver.FRANCE_TV_GROUP_KEYS +
         FranceTntStreamResolver.TF1_GROUP_KEYS +
@@ -1568,10 +1577,9 @@ class ExampleUnitTest {
         FranceTntStreamResolver.NEWS_INFO_GROUP_KEYS +
         FranceTntStreamResolver.CULTURE_SPORTS_GROUP_KEYS
 
-    assertEquals(44, groupedKeys.size)
-    assertEquals(44, groupedKeys.distinct().size)
+    assertEquals(groupedKeys.size, groupedKeys.distinct().size)
     val builtInKeys =
-      (PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS + PlaylistRepository.BUILT_IN_SPORTS_CHANNELS)
+      (PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS + PlaylistRepository.BUILT_IN_VAVOO_EXTRA_CHANNELS)
         .mapNotNull { FranceTntStreamResolver.canonicalKeyFor(it) }
     assertEquals(builtInKeys.toSet(), groupedKeys.toSet())
 
@@ -1734,11 +1742,11 @@ class ExampleUnitTest {
           "tag_name": "v1.4",
           "name": "LiveTV v1.4",
           "draft": false,
-          "html_url": "https://github.com/rakki.khalid/LiveTV/releases/tag/v1.4",
+          "html_url": "https://github.com/rakkikhalid-eng/LiveTV/releases/tag/v1.4",
           "assets": [
             {
               "name": "LiveTV-v1.4.apk",
-              "browser_download_url": "https://github.com/rakki.khalid/LiveTV/releases/download/v1.4/LiveTV-v1.4.apk"
+              "browser_download_url": "https://github.com/rakkikhalid-eng/LiveTV/releases/download/v1.4/LiveTV-v1.4.apk"
             }
           ]
         }
@@ -1945,7 +1953,7 @@ class ExampleUnitTest {
         <title>Release notes from LiveTV</title>
         <entry>
           <id>tag:github.com,2008:Repository/999/v1.6</id>
-          <link rel="alternate" type="text/html" href="https://github.com/rakki.khalid/LiveTV/releases/tag/v1.6"/>
+          <link rel="alternate" type="text/html" href="https://github.com/rakkikhalid-eng/LiveTV/releases/tag/v1.6"/>
           <title>LiveTV v1.6</title>
           <content type="html">&lt;p&gt;SNRT EPG and Logo cache.&lt;/p&gt;</content>
         </entry>
@@ -1964,13 +1972,13 @@ class ExampleUnitTest {
     val expandedAssetsHtml =
       """
       <div class="Box">
-        <a href="/rakki.khalid/LiveTV/releases/download/v1.6/LiveTV-v1.6.apk" rel="nofollow">
+        <a href="/rakkikhalid-eng/LiveTV/releases/download/v1.6/LiveTV-v1.6.apk" rel="nofollow">
           <span>LiveTV-v1.6.apk</span>
         </a>
       </div>
       """.trimIndent()
     assertEquals(
-      "https://github.com/rakki.khalid/LiveTV/releases/download/v1.6/LiveTV-v1.6.apk",
+      "https://github.com/rakkikhalid-eng/LiveTV/releases/download/v1.6/LiveTV-v1.6.apk",
       AppUpdateChecker.extractApkUrlFromExpandedAssetsHtml(expandedAssetsHtml),
     )
 

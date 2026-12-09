@@ -917,6 +917,28 @@ object VavooStreamResolver {
 
     if (cleanTokens.isEmpty()) return emptySet()
 
+    // Canal+ Live 1..12 via safe regex match so Live 10/11/12 never collide with Live 1
+    Regex("""^canal plus live\s*(\d{1,2})\b""").find(cleanTokens)?.let { match ->
+      val liveNum = match.groupValues[1].toIntOrNull()
+      val key =
+        when (liveNum) {
+          1 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE1
+          2 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE2
+          3 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE3
+          4 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE4
+          5 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE5
+          6 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE6
+          7 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE7
+          8 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE8
+          9 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE9
+          10 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE10
+          11 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE11
+          12 -> FranceTntStreamResolver.KEY_CANALPLUS_LIVE12
+          else -> null
+        }
+      if (key != null) return setOf(key)
+    }
+
     // Check specific multi-word & Canal+ channels before shorter base channels
     return when {
       // Canal+ Sports (360 before Sport!)
@@ -926,10 +948,6 @@ object VavooStreamResolver {
         setOf(FranceTntStreamResolver.KEY_CANALPLUS_SPORT)
       cleanTokens == "canal plus foot" || cleanTokens == "canal foot" ->
         setOf(FranceTntStreamResolver.KEY_CANALPLUS_FOOT)
-      cleanTokens.startsWith("canal plus live 1") || cleanTokens == "canal plus live1" ->
-        setOf(FranceTntStreamResolver.KEY_CANALPLUS_LIVE1)
-      cleanTokens.startsWith("canal plus live 2") || cleanTokens == "canal plus live2" ->
-        setOf(FranceTntStreamResolver.KEY_CANALPLUS_LIVE2)
       cleanTokens.startsWith("canal plus cinema") || cleanTokens == "canal cinema" ->
         setOf(FranceTntStreamResolver.KEY_CANALPLUS_CINEMA)
       cleanTokens.startsWith("canal plus serie") || cleanTokens == "canal series" ->
@@ -947,11 +965,29 @@ object VavooStreamResolver {
       cleanTokens == "ocs" || cleanTokens == "ocs max" || cleanTokens == "cine plus ocs" ->
         setOf(FranceTntStreamResolver.KEY_OCS)
 
-      // Infosport+ & L'Equipe
+      // French Sports
       cleanTokens.startsWith("infosport") ->
         setOf(FranceTntStreamResolver.KEY_INFOSPORT)
       cleanTokens == "lequipe" || cleanTokens == "l equipe" || cleanTokens == "la chaine lequipe" || cleanTokens == "lequipe 21" || cleanTokens == "lequipe tv" ->
         setOf(FranceTntStreamResolver.KEY_LEQUIPE)
+      cleanTokens == "eurosport 1" || cleanTokens == "eurosport1" || cleanTokens == "eurosport 1 france" ->
+        setOf(FranceTntStreamResolver.KEY_EUROSPORT1)
+      cleanTokens == "eurosport 2" || cleanTokens == "eurosport2" || cleanTokens == "eurosport 2 france" ->
+        setOf(FranceTntStreamResolver.KEY_EUROSPORT2)
+      cleanTokens == "bein sports 1" || cleanTokens == "bein sport 1" || cleanTokens == "bein sports1" || cleanTokens == "bein sport1" ->
+        setOf(FranceTntStreamResolver.KEY_BEIN_SPORTS1)
+      cleanTokens == "bein sports 2" || cleanTokens == "bein sport 2" || cleanTokens == "bein sports2" || cleanTokens == "bein sport2" ->
+        setOf(FranceTntStreamResolver.KEY_BEIN_SPORTS2)
+      cleanTokens == "bein sports 3" || cleanTokens == "bein sport 3" || cleanTokens == "bein sports3" || cleanTokens == "bein sport3" ->
+        setOf(FranceTntStreamResolver.KEY_BEIN_SPORTS3)
+      cleanTokens == "rmc sport 1" || cleanTokens == "rmc sport1" ->
+        setOf(FranceTntStreamResolver.KEY_RMC_SPORT1)
+      cleanTokens == "rmc sport 2" || cleanTokens == "rmc sport2" ->
+        setOf(FranceTntStreamResolver.KEY_RMC_SPORT2)
+      cleanTokens == "automoto" || cleanTokens == "automoto la chaine" ->
+        setOf(FranceTntStreamResolver.KEY_AUTOMOTO)
+      cleanTokens == "equidia" ->
+        setOf(FranceTntStreamResolver.KEY_EQUIDIA)
 
       // TF1 group (TF1 Series Films before TF1!)
       cleanTokens.startsWith("tf1 series") || cleanTokens == "hd1" ->
@@ -983,7 +1019,9 @@ object VavooStreamResolver {
       cleanTokens == "franceinfo" || cleanTokens == "france info" ->
         setOf(FranceTntStreamResolver.KEY_FRANCEINFO)
 
-      // M6 group
+      // M6 group (M6 Music before M6!)
+      cleanTokens == "m6 music" || cleanTokens == "m6 music hits" ->
+        setOf(FranceTntStreamResolver.KEY_M6_MUSIC)
       cleanTokens == "m6" || cleanTokens == "m 6" ->
         setOf(FranceTntStreamResolver.KEY_M6)
       cleanTokens == "w9" || cleanTokens == "w 9" ->
@@ -1022,6 +1060,68 @@ object VavooStreamResolver {
         setOf(FranceTntStreamResolver.KEY_CHERIE25)
       cleanTokens == "rtl9" || cleanTokens == "rtl 9" ->
         setOf(FranceTntStreamResolver.KEY_RTL9)
+
+      // Enfants
+      cleanTokens == "disney channel" || cleanTokens == "disney" ->
+        setOf(FranceTntStreamResolver.KEY_DISNEY_CHANNEL)
+      cleanTokens == "cartoon network" ->
+        setOf(FranceTntStreamResolver.KEY_CARTOON_NETWORK)
+      cleanTokens == "boomerang" ->
+        setOf(FranceTntStreamResolver.KEY_BOOMERANG)
+      cleanTokens == "nickelodeon" || cleanTokens == "nick" ->
+        setOf(FranceTntStreamResolver.KEY_NICKELODEON)
+      cleanTokens == "tiji" ->
+        setOf(FranceTntStreamResolver.KEY_TIJI)
+      cleanTokens == "canal j" ->
+        setOf(FranceTntStreamResolver.KEY_CANAL_J)
+      cleanTokens == "teletoon plus" || cleanTokens == "teletoon" ->
+        setOf(FranceTntStreamResolver.KEY_TELETOON_PLUS)
+      cleanTokens == "piwi plus" || cleanTokens == "piwi" ->
+        setOf(FranceTntStreamResolver.KEY_PIWI_PLUS)
+      cleanTokens == "mangas" || cleanTokens == "manga" ->
+        setOf(FranceTntStreamResolver.KEY_MANGAS)
+
+      // Musique
+      cleanTokens == "mcm" || cleanTokens == "mcm top" ->
+        setOf(FranceTntStreamResolver.KEY_MCM)
+      cleanTokens == "nrj hits" || cleanTokens == "nrj hit" ->
+        setOf(FranceTntStreamResolver.KEY_NRJ_HITS)
+      cleanTokens == "rfm tv" || cleanTokens == "rfm" ->
+        setOf(FranceTntStreamResolver.KEY_RFM_TV)
+      cleanTokens == "trace urban" ->
+        setOf(FranceTntStreamResolver.KEY_TRACE_URBAN)
+      cleanTokens == "mtv hits" || cleanTokens == "mtv" ->
+        setOf(FranceTntStreamResolver.KEY_MTV_HITS)
+      cleanTokens == "mezzo" ->
+        setOf(FranceTntStreamResolver.KEY_MEZZO)
+      cleanTokens == "melody" || cleanTokens == "melody tv" ->
+        setOf(FranceTntStreamResolver.KEY_MELODY)
+
+      // Documentaires (specific sub-channels before general!)
+      cleanTokens.startsWith("planete plus crime") || cleanTokens == "planete crime" ->
+        setOf(FranceTntStreamResolver.KEY_PLANETE_CRIME)
+      cleanTokens.startsWith("planete plus aventure") || cleanTokens == "planete aventure" || cleanTokens == "planete ae" ->
+        setOf(FranceTntStreamResolver.KEY_PLANETE_AVENTURE)
+      cleanTokens == "planete plus" || cleanTokens == "planete" ->
+        setOf(FranceTntStreamResolver.KEY_PLANETE_PLUS)
+      cleanTokens.contains("nat geo wild") || cleanTokens.contains("national geographic wild") ->
+        setOf(FranceTntStreamResolver.KEY_NAT_GEO_WILD)
+      cleanTokens == "national geographic" || cleanTokens == "nat geo" ->
+        setOf(FranceTntStreamResolver.KEY_NAT_GEO)
+      cleanTokens == "discovery science" ->
+        setOf(FranceTntStreamResolver.KEY_DISCOVERY_SCIENCE)
+      cleanTokens == "discovery" || cleanTokens == "discovery channel" ->
+        setOf(FranceTntStreamResolver.KEY_DISCOVERY)
+      cleanTokens == "ushuaia tv" || cleanTokens == "ushuaia" ->
+        setOf(FranceTntStreamResolver.KEY_USHUAIA_TV)
+      cleanTokens == "toute lhistoire" || cleanTokens == "toute l histoire" ->
+        setOf(FranceTntStreamResolver.KEY_TOUTE_LHISTOIRE)
+      cleanTokens == "histoire tv" || cleanTokens == "histoire" ->
+        setOf(FranceTntStreamResolver.KEY_HISTOIRE_TV)
+      cleanTokens == "seasons" ->
+        setOf(FranceTntStreamResolver.KEY_SEASONS)
+      cleanTokens == "animaux" ->
+        setOf(FranceTntStreamResolver.KEY_ANIMAUX)
 
       else -> emptySet()
     }

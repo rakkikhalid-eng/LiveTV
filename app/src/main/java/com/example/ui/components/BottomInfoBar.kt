@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,7 +55,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
@@ -68,10 +71,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.model.ActiveRecordingState
+import com.example.model.AppThemeMode
 import com.example.model.Channel
 import com.example.model.ChannelEpg
 import com.example.model.EpgTimeFormatter
@@ -89,6 +92,17 @@ import com.example.ui.theme.BroadcastSurfaceElevated
 import com.example.ui.theme.BroadcastSurfaceGlass
 import com.example.ui.theme.BroadcastTextPrimary
 import com.example.ui.theme.BroadcastTextSecondary
+import com.example.ui.theme.LocalAppThemeMode
+import com.example.ui.theme.ReceiverBadgeBg
+import com.example.ui.theme.ReceiverBorderBlue
+import com.example.ui.theme.ReceiverHeaderEnd
+import com.example.ui.theme.ReceiverHeaderStart
+import com.example.ui.theme.ReceiverPanelBottom
+import com.example.ui.theme.ReceiverPanelTop
+import com.example.ui.theme.ReceiverRowBg
+import com.example.ui.theme.ReceiverRowFocusBorder
+import com.example.ui.theme.ReceiverRowFocusStart
+import com.example.ui.theme.ReceiverTextSecondary
 import com.example.util.UiSoundEffects
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -198,6 +212,18 @@ fun BottomInfoBar(
       ) {
         val isCompact = maxWidth < 600.dp
         val barWidthFraction = if (isCompact) 0.98f else 0.72f
+        val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
+
+        val barBackgroundModifier =
+          if (isReceiverTheme) {
+            Modifier
+              .background(Brush.verticalGradient(listOf(ReceiverPanelTop, ReceiverPanelBottom)))
+              .border(1.5.dp, ReceiverBorderBlue, RoundedCornerShape(18.dp))
+          } else {
+            Modifier
+              .background(BroadcastSurfaceGlass)
+              .border(1.dp, BroadcastBorder, RoundedCornerShape(18.dp))
+          }
 
         Column(
           modifier =
@@ -205,8 +231,7 @@ fun BottomInfoBar(
               .fillMaxWidth(barWidthFraction)
               .widthIn(min = 280.dp, max = 660.dp)
               .clip(RoundedCornerShape(18.dp))
-              .background(BroadcastSurfaceGlass)
-              .border(1.dp, BroadcastBorder, RoundedCornerShape(18.dp))
+              .then(barBackgroundModifier)
               .padding(
                 horizontal = if (isCompact) 11.dp else 14.dp,
                 vertical = if (isCompact) 9.dp else 11.dp,
@@ -240,18 +265,25 @@ fun BottomInfoBar(
                   modifier =
                     Modifier
                       .clip(RoundedCornerShape(6.dp))
-                      .background(if (playingRecording != null) BroadcastAmber else Color.White)
+                      .background(
+                        when {
+                          playingRecording != null -> Brush.horizontalGradient(listOf(BroadcastAmber, BroadcastAmber))
+                          isReceiverTheme -> Brush.horizontalGradient(listOf(ReceiverHeaderStart, ReceiverHeaderEnd))
+                          else -> Brush.horizontalGradient(listOf(Color.White, Color.White))
+                        }
+                      )
                       .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                   Text(
                     text =
                       if (channel != null && playingRecording == null) {
-                        channel.number.toString().padStart(2, '0')
+                        if (isReceiverTheme) channel.number.coerceAtLeast(1).toString().padStart(4, '0')
+                        else channel.number.toString().padStart(2, '0')
                       } else {
                         "REC"
                       },
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF090A0D),
+                    color = if (isReceiverTheme && playingRecording == null) Color.White else Color(0xFF090A0D),
                     fontWeight = FontWeight.ExtraBold,
                   )
                 }
@@ -762,15 +794,23 @@ private fun BottomRecordActionPill(
   onClick: () -> Unit,
   onFocused: () -> Unit,
 ) {
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
   var isFocused by remember { mutableStateOf(false) }
+  val scale by animateFloatAsState(
+    targetValue = if (isReceiverTheme && isFocused) 1.045f else 1f,
+    animationSpec = tween(durationMillis = 120),
+    label = "bottom_record_scale",
+  )
 
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(10.dp),
     color =
       when {
+        isReceiverTheme && isFocused -> ReceiverRowFocusStart
         isFocused -> Color.White
         isRecording -> BroadcastLiveDot.copy(alpha = 0.24f)
+        isReceiverTheme -> ReceiverBadgeBg
         else -> BroadcastSurfaceElevated
       },
     border =
@@ -778,14 +818,20 @@ private fun BottomRecordActionPill(
         width = if (isFocused) 2.dp else 1.dp,
         color =
           when {
+            isReceiverTheme && isFocused -> ReceiverRowFocusBorder
             isFocused -> Color.White
             isRecording -> BroadcastLiveDot
+            isReceiverTheme -> ReceiverBorderBlue
             else -> BroadcastBorder
           },
       ),
     modifier =
       Modifier
         .heightIn(min = 48.dp)
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .then(if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester } else Modifier)
         .onFocusChanged {
@@ -808,7 +854,8 @@ private fun BottomRecordActionPill(
             .size(10.dp)
             .clip(if (isRecording) RoundedCornerShape(2.dp) else CircleShape)
             .background(
-              if (isFocused && !isRecording) BroadcastLiveDot
+              if (isFocused && isReceiverTheme) Color.White
+              else if (isFocused && !isRecording) BroadcastLiveDot
               else if (isFocused) Color(0xFF090A0D)
               else BroadcastLiveDot
             ),
@@ -816,7 +863,7 @@ private fun BottomRecordActionPill(
       Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
-        color = if (isFocused) Color(0xFF090A0D) else BroadcastTextPrimary,
+        color = if (isFocused && !isReceiverTheme) Color(0xFF090A0D) else Color.White,
         fontWeight = if (isFocused || isRecording) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
       )
@@ -836,25 +883,45 @@ private fun BottomActionPill(
   onClick: () -> Unit,
   onFocused: () -> Unit,
 ) {
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
   var isFocused by remember { mutableStateOf(false) }
+  val scale by animateFloatAsState(
+    targetValue = if (isReceiverTheme && isFocused) 1.045f else 1f,
+    animationSpec = tween(durationMillis = 120),
+    label = "bottom_pill_scale",
+  )
 
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(10.dp),
     color =
       when {
+        isReceiverTheme && isFocused -> ReceiverRowFocusStart
         isFocused -> Color.White
+        isReceiverTheme && isHighlighted -> ReceiverHeaderStart
         isHighlighted -> BroadcastCardFocused
+        isReceiverTheme -> ReceiverRowBg
         else -> BroadcastSurfaceElevated
       },
     border =
       BorderStroke(
         width = if (isFocused) 2.dp else 1.dp,
-        color = if (isFocused) Color.White else if (isHighlighted) highlightTint.copy(alpha = 0.6f) else BroadcastBorder,
+        color =
+          when {
+            isReceiverTheme && isFocused -> ReceiverRowFocusBorder
+            isFocused -> Color.White
+            isHighlighted -> highlightTint.copy(alpha = 0.6f)
+            isReceiverTheme -> ReceiverBorderBlue
+            else -> BroadcastBorder
+          },
       ),
     modifier =
       Modifier
         .heightIn(min = 48.dp)
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .then(if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester } else Modifier)
         .onFocusChanged {
@@ -876,16 +943,17 @@ private fun BottomActionPill(
         contentDescription = label,
         tint =
           when {
-            isFocused -> Color(0xFF090A0D)
+            isFocused && !isReceiverTheme -> Color(0xFF090A0D)
+            isFocused -> Color.White
             isHighlighted -> highlightTint
-            else -> BroadcastTextPrimary
+            else -> Color.White
           },
         modifier = Modifier.size(16.dp),
       )
       Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
-        color = if (isFocused) Color(0xFF090A0D) else BroadcastTextPrimary,
+        color = if (isFocused && !isReceiverTheme) Color(0xFF090A0D) else Color.White,
         fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
       )

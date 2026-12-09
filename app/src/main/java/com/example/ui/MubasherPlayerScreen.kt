@@ -78,10 +78,7 @@ import com.example.i18n.AppStringsProvider
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.player.PlaybackStatus
-import com.example.ui.components.AlJazeera360WebViewDialog
 import com.example.ui.components.BottomInfoBar
-import com.example.ui.components.CatchupPlayerOverlay
-import com.example.ui.components.CatchupScreenOverlay
 import com.example.ui.components.ChannelLogoBadge
 import com.example.ui.components.ChannelSidebarPanel
 import com.example.ui.components.DebugLogOverlay
@@ -119,7 +116,6 @@ fun MubasherPlayerScreen(
   val drawerFocusRequester = remember { FocusRequester() }
   val bottomActionFocusRequesters = remember { List(10) { FocusRequester() } }
   val recordingControlFocusRequester = remember { FocusRequester() }
-  val catchupControlFocusRequester = remember { FocusRequester() }
 
   val lifecycleOwner = LocalLifecycleOwner.current
   DisposableEffect(lifecycleOwner, viewModel) {
@@ -176,12 +172,6 @@ fun MubasherPlayerScreen(
             recordingControlFocusRequester.requestFocus()
           }
         }
-        OsdFocusTarget.CATCHUP_PLAYER_CONTROLS -> {
-          if (state.playingCatchupEpisode != null && state.isCatchupControlsVisible) {
-            delay(16L)
-            catchupControlFocusRequester.requestFocus()
-          }
-        }
         else -> Unit
       }
     } catch (t: Throwable) {
@@ -203,9 +193,6 @@ fun MubasherPlayerScreen(
               !state.isBottomBarVisible &&
               !state.isSidebarVisible &&
               !state.isEpgScreenVisible &&
-              !state.isCatchupScreenVisible &&
-              !state.isAlJazeeraAccountDialogVisible &&
-              !state.isAlJazeeraWebViewVisible &&
               !state.isSettingsVisible &&
               !state.isDebugLogVisible &&
               !state.isExitConfirmVisible &&
@@ -216,9 +203,6 @@ fun MubasherPlayerScreen(
           .pointerInput(
             state.isSidebarVisible,
             state.isEpgScreenVisible,
-            state.isCatchupScreenVisible,
-            state.isAlJazeeraAccountDialogVisible,
-            state.isAlJazeeraWebViewVisible,
             state.isSettingsVisible,
             state.isDebugLogVisible,
             state.activeDialog,
@@ -230,9 +214,6 @@ fun MubasherPlayerScreen(
               onDragEnd = {
                 if (!state.isSettingsVisible &&
                   !state.isEpgScreenVisible &&
-                  !state.isCatchupScreenVisible &&
-                  !state.isAlJazeeraAccountDialogVisible &&
-                  !state.isAlJazeeraWebViewVisible &&
                   !state.isDebugLogVisible &&
                   state.activeDialog == OsdDialog.NONE
                 ) {
@@ -312,11 +293,9 @@ fun MubasherPlayerScreen(
         !state.isSidebarVisible &&
         !state.isBottomBarVisible &&
         !state.isEpgScreenVisible &&
-        !state.isCatchupScreenVisible &&
         !state.isSettingsVisible &&
         !state.isDebugLogVisible &&
         state.playingRecording == null &&
-        state.playingCatchupEpisode == null &&
         state.activeDialog == OsdDialog.NONE &&
         (state.playbackStatus is PlaybackStatus.Playing || state.activeRecording != null)
       ) {
@@ -369,9 +348,7 @@ fun MubasherPlayerScreen(
       val bottomBarVisible =
         state.isBottomBarVisible &&
           state.playingRecording == null &&
-          state.playingCatchupEpisode == null &&
           !state.isEpgScreenVisible &&
-          !state.isCatchupScreenVisible &&
           !state.isSettingsVisible &&
           !state.isExitConfirmVisible &&
           !(isCompactWidth && state.isSidebarVisible)
@@ -408,10 +385,8 @@ fun MubasherPlayerScreen(
 
       // 4b. Dedicated Local DVR Recording Player Overlay
       if (state.playingRecording != null &&
-        state.playingCatchupEpisode == null &&
         !state.isSidebarVisible &&
         !state.isEpgScreenVisible &&
-        !state.isCatchupScreenVisible &&
         !state.isSettingsVisible
       ) {
         RecordingPlayerOverlay(
@@ -435,35 +410,11 @@ fun MubasherPlayerScreen(
         )
       }
 
-      // 4c. Dedicated In-App Catchup VOD Player Overlay
-      if (state.playingCatchupEpisode != null &&
-        !state.isSidebarVisible &&
-        !state.isEpgScreenVisible &&
-        !state.isCatchupScreenVisible &&
-        !state.isSettingsVisible
-      ) {
-        CatchupPlayerOverlay(
-          episode = state.playingCatchupEpisode,
-          isPlaying = state.isPlaying,
-          controlsVisible = state.isCatchupControlsVisible,
-          playbackProgress = state.playbackProgress,
-          primaryFocusRequester = catchupControlFocusRequester,
-          onToggleControls = { viewModel.toggleCatchupControls() },
-          onTogglePlayPause = { viewModel.togglePlayPause() },
-          onSeekBy = { deltaMs -> viewModel.seekPlaybackBy(deltaMs) },
-          onSeekTo = { posMs -> viewModel.seekPlaybackTo(posMs) },
-          onBackToCatchup = { viewModel.closeCatchupPlayer(reopenCatchup = true) },
-          onUserInteraction = { viewModel.resetOsdTimers() },
-          modifier = Modifier.fillMaxSize(),
-        )
-      }
-
       // 5. Left Sidebar Channel List (1st DPAD_LEFT) + Secondary Playlist/Category Drawer (2nd DPAD_LEFT)
       ChannelSidebarPanel(
         visible =
           state.isSidebarVisible &&
             !state.isEpgScreenVisible &&
-            !state.isCatchupScreenVisible &&
             !state.isSettingsVisible,
         drawerVisible = state.isPlaylistDrawerVisible,
         state = state,
@@ -485,7 +436,6 @@ fun MubasherPlayerScreen(
         onCloseSidebar = { viewModel.hideSidebarAndDrawer() },
         onSelectPlaylist = { playlistId -> viewModel.switchPlaylist(playlistId) },
         onSelectCategory = { cat -> viewModel.selectCategory(cat) },
-        onOpenCatchup = { viewModel.openCatchupScreen() },
         onOpenSettings = { viewModel.openSettingsScreen() },
         onUserInteraction = { viewModel.resetOsdTimers() },
         modifier = Modifier.align(Alignment.CenterStart),
@@ -556,6 +506,7 @@ fun MubasherPlayerScreen(
         onUpdateOsdTimeout = { sec -> viewModel.updateOsdTimeout(sec) },
         onUpdateShowPlayerTopIcons = { show -> viewModel.updateShowPlayerTopIcons(show) },
         onUpdateUiFocusSound = { enabled -> viewModel.updateUiFocusSound(enabled) },
+        onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) },
         onToggleSaveLogosLocally = { enabled -> viewModel.setSaveLogosLocally(enabled) },
         onCacheLogosNow = { viewModel.cacheAllChannelLogosNow() },
         onClearCachedLogos = { viewModel.clearCachedChannelLogos() },
@@ -576,55 +527,7 @@ fun MubasherPlayerScreen(
             AppLogger.logError("openUpdateUrl", err)
           }
         },
-        onOpenAlJazeeraWebViewLogin = { viewModel.openAlJazeeraWebViewLogin() },
-        onSignInAlJazeera360 = { email, password, manual ->
-          viewModel.signInAlJazeera360(email, password, manual)
-        },
-        onSignOutAlJazeera360 = { viewModel.signOutAlJazeera360() },
-        onSetCatchupSortOrder = { order -> viewModel.setCatchupSortOrder(order) },
-        onClearCatchupCache = { viewModel.clearCatchupCache() },
         onClose = { viewModel.closeSettingsScreen() },
-      )
-
-      // 7b. Dedicated Catchup VOD Browser (Al Jazeera 360 / aljazeera.net & 2M.ma)
-      CatchupScreenOverlay(
-        visible = state.isCatchupScreenVisible,
-        channels = state.catchupChannels,
-        selectedChannelId = state.selectedCatchupChannelId,
-        shows = state.catchupShows,
-        selectedShowId = state.selectedCatchupShowId,
-        episodes = state.catchupEpisodes,
-        isLoadingShows = state.isLoadingCatchupShows,
-        isLoadingEpisodes = state.isLoadingCatchupEpisodes,
-        isResolvingEpisode = state.isResolvingCatchupEpisode,
-        resolvingEpisodeId = state.resolvingCatchupEpisodeId,
-        errorHint = state.catchupErrorHint,
-        accountState = state.alJazeera360AccountState,
-        isAccountDialogVisible = state.isAlJazeeraAccountDialogVisible,
-        isSigningInAccount = state.isSigningInAlJazeera,
-        accountErrorMessage = state.alJazeeraAccountError,
-        onSelectChannel = { id -> viewModel.selectCatchupChannel(id) },
-        onSelectShow = { show -> viewModel.selectCatchupShow(show) },
-        onPlayEpisode = { ep -> viewModel.playCatchupEpisode(ep) },
-        onRefreshCurrent = { viewModel.refreshCatchupCurrent() },
-        onOpenAccountDialog = { viewModel.openAlJazeeraAccountDialog() },
-        onDismissAccountDialog = { viewModel.dismissAlJazeeraAccountDialog() },
-        onSignInAlJazeera360 = { email, password, manual ->
-          viewModel.signInAlJazeera360(email, password, manual)
-        },
-        onSignOutAlJazeera360 = { viewModel.signOutAlJazeera360() },
-        onOpenCatchupSettings = { viewModel.openCatchupSettings() },
-        onOpenWebViewLogin = { viewModel.openAlJazeeraWebViewLogin() },
-        onClose = { viewModel.closeCatchupScreen() },
-      )
-
-      // 7c. In-App Al Jazeera 360 Browser Sign-In Dialog (accessible from Settings or Catchup)
-      AlJazeera360WebViewDialog(
-        visible = state.isAlJazeeraWebViewVisible,
-        onSessionCaptured = { email, token, cookies ->
-          viewModel.saveAlJazeera360WebViewSession(email, token, cookies)
-        },
-        onDismiss = { viewModel.dismissAlJazeeraWebViewLogin() },
       )
 
       // 8. Quality / Audio / Subtitles / Stream Info Modal Dialogs
@@ -655,7 +558,6 @@ fun MubasherPlayerScreen(
           state.isStartupUpdateDialogVisible &&
             !state.isSettingsVisible &&
             !state.isEpgScreenVisible &&
-            !state.isCatchupScreenVisible &&
             !state.isExitConfirmVisible,
         updateState = state.appUpdateState,
         onStartUpdate = { info -> viewModel.downloadAndInstallUpdate(info) },
@@ -745,9 +647,6 @@ private fun PlaybackStatusLayer(
       val showErrorCard =
         !state.isSidebarVisible &&
           !state.isEpgScreenVisible &&
-          !state.isCatchupScreenVisible &&
-          !state.isAlJazeeraAccountDialogVisible &&
-          !state.isAlJazeeraWebViewVisible &&
           !state.isSettingsVisible &&
           !state.isDebugLogVisible &&
           !state.isExitConfirmVisible &&
@@ -762,9 +661,6 @@ private fun PlaybackStatusLayer(
           channel?.id,
           state.isSidebarVisible,
           state.isEpgScreenVisible,
-          state.isCatchupScreenVisible,
-          state.isAlJazeeraAccountDialogVisible,
-          state.isAlJazeeraWebViewVisible,
           state.isSettingsVisible,
           state.isDebugLogVisible,
           state.isExitConfirmVisible,

@@ -72,6 +72,16 @@ object FranceTntStreamResolver {
   const val KEY_OCS = "fr_ocs"
   const val KEY_CANALPLUS_LIVE1 = "fr_canalplus_live1"
   const val KEY_CANALPLUS_LIVE2 = "fr_canalplus_live2"
+  const val KEY_CANALPLUS_LIVE3 = "fr_canalplus_live3"
+  const val KEY_CANALPLUS_LIVE4 = "fr_canalplus_live4"
+  const val KEY_CANALPLUS_LIVE5 = "fr_canalplus_live5"
+  const val KEY_CANALPLUS_LIVE6 = "fr_canalplus_live6"
+  const val KEY_CANALPLUS_LIVE7 = "fr_canalplus_live7"
+  const val KEY_CANALPLUS_LIVE8 = "fr_canalplus_live8"
+  const val KEY_CANALPLUS_LIVE9 = "fr_canalplus_live9"
+  const val KEY_CANALPLUS_LIVE10 = "fr_canalplus_live10"
+  const val KEY_CANALPLUS_LIVE11 = "fr_canalplus_live11"
+  const val KEY_CANALPLUS_LIVE12 = "fr_canalplus_live12"
   const val KEY_TF1_SERIES_FILMS = "fr_tf1_series_films"
   const val KEY_CHERIE25 = "fr_cherie25"
   const val KEY_RTL9 = "fr_rtl9"
@@ -80,10 +90,68 @@ object FranceTntStreamResolver {
   const val KEY_CANALPLUS_SPORT = "fr_canalplus_sport"
   const val KEY_CANALPLUS_FOOT = "fr_canalplus_foot"
   const val KEY_CANALPLUS_SPORT360 = "fr_canalplus_sport360"
+  // Vavoo Sports
+  const val KEY_EUROSPORT1 = "fr_eurosport1"
+  const val KEY_EUROSPORT2 = "fr_eurosport2"
+  const val KEY_BEIN_SPORTS1 = "fr_bein_sports1"
+  const val KEY_BEIN_SPORTS2 = "fr_bein_sports2"
+  const val KEY_BEIN_SPORTS3 = "fr_bein_sports3"
+  const val KEY_RMC_SPORT1 = "fr_rmc_sport1"
+  const val KEY_RMC_SPORT2 = "fr_rmc_sport2"
+  const val KEY_AUTOMOTO = "fr_automoto"
+  const val KEY_EQUIDIA = "fr_equidia"
+  // Vavoo Enfants
+  const val KEY_DISNEY_CHANNEL = "fr_disney_channel"
+  const val KEY_CARTOON_NETWORK = "fr_cartoon_network"
+  const val KEY_BOOMERANG = "fr_boomerang"
+  const val KEY_NICKELODEON = "fr_nickelodeon"
+  const val KEY_TIJI = "fr_tiji"
+  const val KEY_CANAL_J = "fr_canal_j"
+  const val KEY_TELETOON_PLUS = "fr_teletoon_plus"
+  const val KEY_PIWI_PLUS = "fr_piwi_plus"
+  const val KEY_MANGAS = "fr_mangas"
+  // Vavoo Musique
+  const val KEY_M6_MUSIC = "fr_m6_music"
+  const val KEY_MCM = "fr_mcm"
+  const val KEY_NRJ_HITS = "fr_nrj_hits"
+  const val KEY_RFM_TV = "fr_rfm_tv"
+  const val KEY_TRACE_URBAN = "fr_trace_urban"
+  const val KEY_MTV_HITS = "fr_mtv_hits"
+  const val KEY_MEZZO = "fr_mezzo"
+  const val KEY_MELODY = "fr_melody"
+  // Vavoo Documentaires
+  const val KEY_PLANETE_PLUS = "fr_planete_plus"
+  const val KEY_PLANETE_CRIME = "fr_planete_crime"
+  const val KEY_PLANETE_AVENTURE = "fr_planete_aventure"
+  const val KEY_NAT_GEO = "fr_nat_geo"
+  const val KEY_NAT_GEO_WILD = "fr_nat_geo_wild"
+  const val KEY_DISCOVERY = "fr_discovery"
+  const val KEY_DISCOVERY_SCIENCE = "fr_discovery_science"
+  const val KEY_USHUAIA_TV = "fr_ushuaia_tv"
+  const val KEY_HISTOIRE_TV = "fr_histoire_tv"
+  const val KEY_TOUTE_LHISTOIRE = "fr_toute_lhistoire"
+  const val KEY_SEASONS = "fr_seasons"
+  const val KEY_ANIMAUX = "fr_animaux"
+
+  val CANALPLUS_LIVE_KEYS =
+    listOf(
+      KEY_CANALPLUS_LIVE1,
+      KEY_CANALPLUS_LIVE2,
+      KEY_CANALPLUS_LIVE3,
+      KEY_CANALPLUS_LIVE4,
+      KEY_CANALPLUS_LIVE5,
+      KEY_CANALPLUS_LIVE6,
+      KEY_CANALPLUS_LIVE7,
+      KEY_CANALPLUS_LIVE8,
+      KEY_CANALPLUS_LIVE9,
+      KEY_CANALPLUS_LIVE10,
+      KEY_CANALPLUS_LIVE11,
+      KEY_CANALPLUS_LIVE12,
+    )
 
   val FRANCE_TV_GROUP_KEYS = listOf(KEY_FRANCE2, KEY_FRANCE3, KEY_FRANCE4, KEY_FRANCE5, KEY_FRANCEINFO)
   val TF1_GROUP_KEYS = listOf(KEY_TF1, KEY_TMC, KEY_TFX, KEY_TF1_SERIES_FILMS, KEY_LCI)
-  val M6_GROUP_KEYS = listOf(KEY_M6, KEY_W9, KEY_6TER, KEY_GULLI, KEY_PARIS_PREMIERE, KEY_TEVA)
+  val M6_GROUP_KEYS = listOf(KEY_M6, KEY_W9, KEY_6TER, KEY_GULLI, KEY_PARIS_PREMIERE, KEY_TEVA, KEY_M6_MUSIC)
   val CANALPLUS_CINEMA_GROUP_KEYS =
     listOf(
       KEY_CANALPLUS,
@@ -94,9 +162,7 @@ object FranceTntStreamResolver {
       KEY_CANALPLUS_BOXOFFICE,
       KEY_CANALPLUS_GRAND_ECRAN,
       KEY_OCS,
-      KEY_CANALPLUS_LIVE1,
-      KEY_CANALPLUS_LIVE2,
-    )
+    ) + CANALPLUS_LIVE_KEYS
   val NEWS_INFO_GROUP_KEYS =
     listOf(KEY_FRANCE24_FR, KEY_BFMTV, KEY_CNEWS, KEY_BFM_BUSINESS, KEY_EURONEWS_FR)
   val CULTURE_SPORTS_GROUP_KEYS =
@@ -109,11 +175,48 @@ object FranceTntStreamResolver {
       KEY_CANALPLUS_SPORT,
       KEY_CANALPLUS_FOOT,
       KEY_CANALPLUS_SPORT360,
+      KEY_EUROSPORT1,
+      KEY_EUROSPORT2,
+      KEY_BEIN_SPORTS1,
+      KEY_BEIN_SPORTS2,
+      KEY_BEIN_SPORTS3,
+      KEY_RMC_SPORT1,
+      KEY_RMC_SPORT2,
+      KEY_AUTOMOTO,
+      KEY_EQUIDIA,
       KEY_RMC_STORY,
       KEY_RMC_DECOUVERTE,
       KEY_CSTAR,
       KEY_CHERIE25,
       KEY_RTL9,
+      KEY_DISNEY_CHANNEL,
+      KEY_CARTOON_NETWORK,
+      KEY_BOOMERANG,
+      KEY_NICKELODEON,
+      KEY_TIJI,
+      KEY_CANAL_J,
+      KEY_TELETOON_PLUS,
+      KEY_PIWI_PLUS,
+      KEY_MANGAS,
+      KEY_MCM,
+      KEY_NRJ_HITS,
+      KEY_RFM_TV,
+      KEY_TRACE_URBAN,
+      KEY_MTV_HITS,
+      KEY_MEZZO,
+      KEY_MELODY,
+      KEY_PLANETE_PLUS,
+      KEY_PLANETE_CRIME,
+      KEY_PLANETE_AVENTURE,
+      KEY_NAT_GEO,
+      KEY_NAT_GEO_WILD,
+      KEY_DISCOVERY,
+      KEY_DISCOVERY_SCIENCE,
+      KEY_USHUAIA_TV,
+      KEY_HISTOIRE_TV,
+      KEY_TOUTE_LHISTOIRE,
+      KEY_SEASONS,
+      KEY_ANIMAUX,
     )
 
   const val CANONICAL_FRANCE24_FR_PRIMARY =
@@ -591,6 +694,16 @@ object FranceTntStreamResolver {
       ChannelSpec(KEY_OCS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_OCS)), "https://vavoo.to/", false),
       ChannelSpec(KEY_CANALPLUS_LIVE1, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE1)), "https://vavoo.to/", false),
       ChannelSpec(KEY_CANALPLUS_LIVE2, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE2)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE3, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE3)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE4, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE4)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE5, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE5)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE6, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE6)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE7, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE7)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE8, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE8)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE9, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE9)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE10, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE10)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE11, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE11)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE12, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE12)), "https://vavoo.to/", false),
       ChannelSpec(KEY_TF1_SERIES_FILMS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_TF1_SERIES_FILMS)), "https://vavoo.to/", false),
       ChannelSpec(KEY_CHERIE25, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CHERIE25)), "https://vavoo.to/", false),
       ChannelSpec(KEY_RTL9, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_RTL9)), "https://vavoo.to/", false),
@@ -599,6 +712,44 @@ object FranceTntStreamResolver {
       ChannelSpec(KEY_CANALPLUS_SPORT, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_SPORT)), "https://vavoo.to/", false),
       ChannelSpec(KEY_CANALPLUS_FOOT, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_FOOT)), "https://vavoo.to/", false),
       ChannelSpec(KEY_CANALPLUS_SPORT360, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_SPORT360)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_EUROSPORT1, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_EUROSPORT1)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_EUROSPORT2, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_EUROSPORT2)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_BEIN_SPORTS1, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_BEIN_SPORTS1)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_BEIN_SPORTS2, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_BEIN_SPORTS2)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_BEIN_SPORTS3, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_BEIN_SPORTS3)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_RMC_SPORT1, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_RMC_SPORT1)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_RMC_SPORT2, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_RMC_SPORT2)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_AUTOMOTO, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_AUTOMOTO)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_EQUIDIA, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_EQUIDIA)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_DISNEY_CHANNEL, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_DISNEY_CHANNEL)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CARTOON_NETWORK, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CARTOON_NETWORK)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_BOOMERANG, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_BOOMERANG)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_NICKELODEON, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_NICKELODEON)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_TIJI, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_TIJI)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANAL_J, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANAL_J)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_TELETOON_PLUS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_TELETOON_PLUS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_PIWI_PLUS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_PIWI_PLUS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_MANGAS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_MANGAS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_M6_MUSIC, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_M6_MUSIC)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_MCM, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_MCM)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_NRJ_HITS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_NRJ_HITS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_RFM_TV, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_RFM_TV)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_TRACE_URBAN, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_TRACE_URBAN)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_MTV_HITS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_MTV_HITS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_MEZZO, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_MEZZO)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_MELODY, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_MELODY)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_PLANETE_PLUS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_PLANETE_PLUS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_PLANETE_CRIME, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_PLANETE_CRIME)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_PLANETE_AVENTURE, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_PLANETE_AVENTURE)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_NAT_GEO, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_NAT_GEO)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_NAT_GEO_WILD, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_NAT_GEO_WILD)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_DISCOVERY, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_DISCOVERY)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_DISCOVERY_SCIENCE, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_DISCOVERY_SCIENCE)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_USHUAIA_TV, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_USHUAIA_TV)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_HISTOIRE_TV, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_HISTOIRE_TV)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_TOUTE_LHISTOIRE, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_TOUTE_LHISTOIRE)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_SEASONS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_SEASONS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_ANIMAUX, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_ANIMAUX)), "https://vavoo.to/", false),
     ).associateBy { it.key }
 
   private data class CachedEntry(
@@ -652,6 +803,16 @@ object FranceTntStreamResolver {
         KEY_CANALPLUS_SPORT
       id.contains("canalplus_foot") || epg.startsWith("canalplusfoot") || nameEn.contains("canal+ foot") ->
         KEY_CANALPLUS_FOOT
+      id.contains("canalplus_live12") || epg.startsWith("canalpluslive12") || nameEn == "canal+ live 12" -> KEY_CANALPLUS_LIVE12
+      id.contains("canalplus_live11") || epg.startsWith("canalpluslive11") || nameEn == "canal+ live 11" -> KEY_CANALPLUS_LIVE11
+      id.contains("canalplus_live10") || epg.startsWith("canalpluslive10") || nameEn == "canal+ live 10" -> KEY_CANALPLUS_LIVE10
+      id.contains("canalplus_live9") || epg.startsWith("canalpluslive9") || nameEn == "canal+ live 9" -> KEY_CANALPLUS_LIVE9
+      id.contains("canalplus_live8") || epg.startsWith("canalpluslive8") || nameEn == "canal+ live 8" -> KEY_CANALPLUS_LIVE8
+      id.contains("canalplus_live7") || epg.startsWith("canalpluslive7") || nameEn == "canal+ live 7" -> KEY_CANALPLUS_LIVE7
+      id.contains("canalplus_live6") || epg.startsWith("canalpluslive6") || nameEn == "canal+ live 6" -> KEY_CANALPLUS_LIVE6
+      id.contains("canalplus_live5") || epg.startsWith("canalpluslive5") || nameEn == "canal+ live 5" -> KEY_CANALPLUS_LIVE5
+      id.contains("canalplus_live4") || epg.startsWith("canalpluslive4") || nameEn == "canal+ live 4" -> KEY_CANALPLUS_LIVE4
+      id.contains("canalplus_live3") || epg.startsWith("canalpluslive3") || nameEn == "canal+ live 3" -> KEY_CANALPLUS_LIVE3
       id.contains("canalplus_live1") || epg.startsWith("canalpluslive1") || nameEn == "canal+ live 1" ->
         KEY_CANALPLUS_LIVE1
       id.contains("canalplus_live2") || epg.startsWith("canalpluslive2") || nameEn == "canal+ live 2" ->

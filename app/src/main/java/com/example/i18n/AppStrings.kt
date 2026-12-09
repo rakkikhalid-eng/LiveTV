@@ -75,7 +75,6 @@ interface AppStrings {
   val settingsTabPlaylists: String
   val settingsTabNetwork: String
   val settingsTabRemote: String
-  val settingsTabCatchup: String
   val settingsTabDiagnostics: String
   val networkSectionTitle: String
   val networkSectionDesc: String
@@ -296,51 +295,18 @@ interface AppStrings {
   val startupUpdateAlwaysInSettingsHint: String
   val startupUpdateNowButton: String
   val startupUpdateIgnoreButton: String
-  val sportsCategory: String
-  val drawerCategoriesToggle: String
-  val catchupMenuLabel: String
-  val catchupTitle: String
-  val catchupSubtitle: String
-  val catchupChannelsTitle: String
-  val catchupShowsTitle: String
-  val catchupEpisodesTitle: String
-  val catchupLoadingShows: String
-  val catchupLoadingEpisodes: String
-  val catchupResolvingVideo: String
-  val catchupNoEpisodes: String
-  val catchupPlayEpisodeButton: String
-  val catchupBackToEpisodes: String
-  val catchupRefreshButton: String
-  val catchupEpisodeResolveFailed: String
-  val catchupAuthRequiredHint: String
-  val catchupAccountSettingsTooltip: (String) -> String
-  val aj360AccountDialogTitle: String
-  val aj360AccountDialogSubtitle: String
-  val aj360AccountEmailLabel: String
-  val aj360AccountPasswordLabel: String
-  val aj360AccountManualSessionLabel: String
-  val aj360AccountSignInButton: String
-  val aj360AccountSigningIn: String
-  val aj360AccountSignOutButton: String
-  val aj360AccountConnectedStatus: (String) -> String
-  val aj360AccountSignedOutStatus: String
-  val aj360AccountInvalidInput: String
-  val aj360AccountSignInSuccess: String
-  val aj360AccountSignInFailed: String
-  val catchupSettingsTitle: String
-  val catchupSettingsDesc: String
-  val aj360WebViewSignInButton: String
-  val aj360WebViewDialogTitle: String
-  val aj360WebViewDialogHint: String
-  val aj360WebViewNotSignedIn: String
-  val aj360CookiesGuideTitle: String
-  val aj360CookiesGuideBody: String
-  val catchupSortOrderTitle: String
-  val catchupSortNewestFirst: String
-  val catchupSortOldestFirst: String
-  val catchupClearCacheButton: String
-  val toastCatchupCacheCleared: String
-  val catchupOpenSettingsButton: String
+  val vavooCategory: String
+  val vavooSubGeneral: String
+  val vavooSubCanalPlus: String
+  val vavooSubCanalLive: String
+  val vavooSubSports: String
+  val vavooSubEnfants: String
+  val vavooSubMusique: String
+  val vavooSubDocumentaires: String
+  val playerThemeTitle: String
+  val playerThemeDesc: String
+  val themeDefaultLabel: String
+  val themeReceiverLabel: String
 }
 
 object AppStringsProvider {
@@ -412,7 +378,6 @@ private object EnglishStrings : AppStrings {
   override val settingsTabPlaylists = "Playlists"
   override val settingsTabNetwork = "Network"
   override val settingsTabRemote = "Remote"
-  override val settingsTabCatchup = "Catchup"
   override val settingsTabDiagnostics = "Diagnostics"
   override val networkSectionTitle = "Connection, Encrypted DNS & HLS Proxy"
   override val networkSectionDesc = "Use DNS-over-HTTPS (DoH) to avoid ISP DNS filtering or route geo-restricted HLS streams through a Cloudflare Worker proxy."
@@ -641,7 +606,7 @@ private object EnglishStrings : AppStrings {
   override val timeshiftDynamicBadge: (String) -> String = { dur -> "$dur Timeshift" }
   override val epgWatchTimeshiftButton = "Play from Timeshift"
   override val epgTimeshiftBadge = "TIMESHIFT"
-  override val updateNoReleasesPublished = "No APK release published on GitHub yet. Publish a release in rakki.khalid/LiveTV."
+  override val updateNoReleasesPublished = "No APK release published on GitHub yet. Publish a release in rakkikhalid-eng/LiveTV."
   override val settingsLogoCacheTitle = "Local Channel Logos Cache"
   override val settingsLogoCacheDesc = "Save channel logos permanently inside device storage so channel lists open faster and work offline."
   override val settingsLogoCacheToggleTitle = "Keep channel logos on device"
@@ -666,51 +631,18 @@ private object EnglishStrings : AppStrings {
     "Note: If you ignore this now, the update always remains available inside the app via Settings → Diagnostics."
   override val startupUpdateNowButton = "Update App"
   override val startupUpdateIgnoreButton = "Ignore"
-  override val sportsCategory = "Sports"
-  override val drawerCategoriesToggle = "Categories"
-  override val catchupMenuLabel = "Catchup"
-  override val catchupTitle = "Catchup & Replay"
-  override val catchupSubtitle = "Famous programs & news bulletins directly in-app"
-  override val catchupChannelsTitle = "Channels"
-  override val catchupShowsTitle = "Programs"
-  override val catchupEpisodesTitle = "Episodes & Broadcasts"
-  override val catchupLoadingShows = "Loading programs…"
-  override val catchupLoadingEpisodes = "Loading latest episodes…"
-  override val catchupResolvingVideo = "Resolving playable video stream…"
-  override val catchupNoEpisodes = "No episodes available right now. Tap Refresh to try again."
-  override val catchupPlayEpisodeButton = "Play"
-  override val catchupBackToEpisodes = "Back to Catchup"
-  override val catchupRefreshButton = "Refresh"
-  override val catchupEpisodeResolveFailed = "Could not extract a direct video stream for this episode."
-  override val catchupAuthRequiredHint = "This Al Jazeera 360 video requires signing in via the small settings icon next to Al Jazeera."
-  override val catchupAccountSettingsTooltip: (String) -> String = { name -> "$name account settings" }
-  override val aj360AccountDialogTitle = "Al Jazeera 360 Account"
-  override val aj360AccountDialogSubtitle = "Sign in to access full Al Jazeera 360 replay programs inside the app."
-  override val aj360AccountEmailLabel = "Email or Username"
-  override val aj360AccountPasswordLabel = "Password"
-  override val aj360AccountManualSessionLabel = "Optional Session Cookie / Bearer Token"
-  override val aj360AccountSignInButton = "Sign In & Save"
-  override val aj360AccountSigningIn = "Signing in…"
-  override val aj360AccountSignOutButton = "Sign Out"
-  override val aj360AccountConnectedStatus: (String) -> String = { email -> "Connected as $email" }
-  override val aj360AccountSignedOutStatus = "Not signed in (using public streams)"
-  override val aj360AccountInvalidInput = "Enter your email and password (or paste a session token)."
-  override val aj360AccountSignInSuccess = "Signed in to Al Jazeera 360"
-  override val aj360AccountSignInFailed = "Could not sign in automatically. Try 'Sign In via Browser (WebView)' below or paste your Cookies / Token."
-  override val catchupSettingsTitle = "Catchup & Channel Accounts"
-  override val catchupSettingsDesc = "Manage Al Jazeera 360 login, session cookies/token, episode date sorting, and 2M / Al Jazeera replay cache."
-  override val aj360WebViewSignInButton = "Sign In via Browser (WebView)"
-  override val aj360WebViewDialogTitle = "Al Jazeera 360 Browser Sign-In"
-  override val aj360WebViewDialogHint = "Sign in on the official page below. LiveTV automatically captures your session cookies and token once signed in."
-  override val aj360WebViewNotSignedIn = "You are not signed in yet. Complete login on the page first before saving."
-  override val aj360CookiesGuideTitle = "What are Cookies / Session Token & how do they work?"
-  override val aj360CookiesGuideBody = "Cookies & Token act as your digital session key after signing in on aljazeera360.com. You don't need to extract them manually: tap 'Sign In via Browser (WebView)' and log in normally, or paste an 'Authorization: Bearer ...' / Cookie header from browser DevTools to keep your session unlocked inside LiveTV."
-  override val catchupSortOrderTitle = "Catchup Episode Order"
-  override val catchupSortNewestFirst = "Newest Episodes First (Latest Date on Page 1)"
-  override val catchupSortOldestFirst = "Oldest Episodes First"
-  override val catchupClearCacheButton = "Clear Catchup Cache & Refresh"
-  override val toastCatchupCacheCleared = "Catchup cache cleared"
-  override val catchupOpenSettingsButton = "Catchup Settings"
+  override val vavooCategory = "Vavoo"
+  override val vavooSubGeneral = "General (+ Canal+)"
+  override val vavooSubCanalPlus = "Canal+ (All Channels)"
+  override val vavooSubCanalLive = "Canal+ Live (1–12)"
+  override val vavooSubSports = "Sports (Infosport+ & More)"
+  override val vavooSubEnfants = "Kids (Enfants)"
+  override val vavooSubMusique = "Music"
+  override val vavooSubDocumentaires = "Documentaries"
+  override val playerThemeTitle = "App Theme"
+  override val playerThemeDesc = "Keep the classic dark layout (Default) or switch to Satellite Receiver (Parabole) blue theme."
+  override val themeDefaultLabel = "Default (Dark)"
+  override val themeReceiverLabel = "Satellite Receiver (Parabole)"
 }
 
 private object ArabicStrings : AppStrings {
@@ -770,7 +702,6 @@ private object ArabicStrings : AppStrings {
   override val settingsTabPlaylists = "القوائم"
   override val settingsTabNetwork = "الشبكة"
   override val settingsTabRemote = "الريموت"
-  override val settingsTabCatchup = "كاتش أب"
   override val settingsTabDiagnostics = "التشخيص"
   override val networkSectionTitle = "الاتصال و DNS المشفر و HLS Proxy"
   override val networkSectionDesc = "استعمل DNS-over-HTTPS لتجاوز حجب المزود أو وجّه القنوات المحجوبة جغرافياً عبر رابط Cloudflare Worker."
@@ -999,7 +930,7 @@ private object ArabicStrings : AppStrings {
   override val timeshiftDynamicBadge: (String) -> String = { dur -> "تايم شيفت $dur" }
   override val epgWatchTimeshiftButton = "تشغيل من التايم شيفت"
   override val epgTimeshiftBadge = "تايم شيفت"
-  override val updateNoReleasesPublished = "لا يوجد إصدار APK منشور على مستودع GitHub بعد. قم ببناء ونشر إصدار في المستودع أولاً."
+  override val updateNoReleasesPublished = "لا يوجد إصدار APK منشور على مستودع rakkikhalid-eng/LiveTV بعد. قم برفع الإصدار في GitHub أولاً."
   override val settingsLogoCacheTitle = "حفظ لوغوهات القنوات على الجهاز"
   override val settingsLogoCacheDesc = "الاحتفاظ بشعارات القنوات داخل ذاكرة الجهاز لتسريع فتح اللائحة وتخفيف التطبيق دون إعادة تحميلها في كل مرة."
   override val settingsLogoCacheToggleTitle = "الاحتفاظ باللوغوهات داخل الجهاز"
@@ -1024,51 +955,18 @@ private object ArabicStrings : AppStrings {
     "ملاحظة: إذا اخترت التجاهل الآن، سيبقى التحديث متاحاً دائماً داخل التطبيق عبر الإعدادات ← التشخيص."
   override val startupUpdateNowButton = "تحديث التطبيق"
   override val startupUpdateIgnoreButton = "تجاهل"
-  override val sportsCategory = "الرياضية"
-  override val drawerCategoriesToggle = "كاتغوري"
-  override val catchupMenuLabel = "كاتش أب"
-  override val catchupTitle = "كاتش أب (برامج وإعادات)"
-  override val catchupSubtitle = "أشهر برامج القنوات ونشرات الأخبار بالتشغيل المباشر داخل التطبيق"
-  override val catchupChannelsTitle = "القنوات"
-  override val catchupShowsTitle = "البرامج"
-  override val catchupEpisodesTitle = "الحلقات والنشرات"
-  override val catchupLoadingShows = "جاري جلب البرامج…"
-  override val catchupLoadingEpisodes = "جاري جلب أحدث الحلقات من الموقع الرسمي…"
-  override val catchupResolvingVideo = "جاري تجهيز رابط الفيديو للتشغيل…"
-  override val catchupNoEpisodes = "لا توجد حلقات متاحة حالياً. اضغط على تحديث للمحاولة مجدداً."
-  override val catchupPlayEpisodeButton = "تشغيل"
-  override val catchupBackToEpisodes = "العودة إلى كاتش أب"
-  override val catchupRefreshButton = "تحديث"
-  override val catchupEpisodeResolveFailed = "تعذر استخراج رابط الفيديو المباشر لهذه الحلقة."
-  override val catchupAuthRequiredHint = "هذا الفيديو على الجزيرة 360 يتطلب تسجيل الدخول عبر أيقونة الإعدادات الصغيرة بجانب قناة الجزيرة."
-  override val catchupAccountSettingsTooltip: (String) -> String = { name -> "إعدادات حساب $name" }
-  override val aj360AccountDialogTitle = "حساب الجزيرة 360 (Al Jazeera 360)"
-  override val aj360AccountDialogSubtitle = "سجّل الدخول بحسابك لفتح برامج وحلقات الجزيرة 360 داخل التطبيق."
-  override val aj360AccountEmailLabel = "البريد الإلكتروني أو اسم المستخدم"
-  override val aj360AccountPasswordLabel = "كلمة المرور"
-  override val aj360AccountManualSessionLabel = "أو ألصق Session Cookie / Bearer Token (اختياري)"
-  override val aj360AccountSignInButton = "تسجيل الدخول وحفظ الجلسة"
-  override val aj360AccountSigningIn = "جاري تسجيل الدخول…"
-  override val aj360AccountSignOutButton = "تسجيل الخروج"
-  override val aj360AccountConnectedStatus: (String) -> String = { email -> "متصل بالحساب: $email" }
-  override val aj360AccountSignedOutStatus = "غير مسجل الدخول (يعمل بالبث العام المتاح)"
-  override val aj360AccountInvalidInput = "يرجى إدخال البريد الإلكتروني وكلمة المرور أو لصق رمز الجلسة."
-  override val aj360AccountSignInSuccess = "تم تسجيل الدخول في الجزيرة 360 بنجاح"
-  override val aj360AccountSignInFailed = "تعذر تسجيل الدخول المباشر. جرّب زر 'الدخول عبر المتصفح (WebView)' أدناه أو ألصق الكوكيز/التوكن."
-  override val catchupSettingsTitle = "إعدادات كاتش أب وحسابات القنوات"
-  override val catchupSettingsDesc = "إدارة حساب الجزيرة 360، الكوكيز وجلسة الدخول، وترتيب حلقات دوزيم والجزيرة حسب أحدث تاريخ."
-  override val aj360WebViewSignInButton = "الدخول عبر المتصفح (WebView)"
-  override val aj360WebViewDialogTitle = "تسجيل الدخول في الجزيرة 360"
-  override val aj360WebViewDialogHint = "سجّل الدخول بحسابك في الصفحة الرسمية أسفله، وسيقوم التطبيق تلقائياً بالتقاط الكوكيز والتوكن فور إتمام الدخول."
-  override val aj360WebViewNotSignedIn = "لم يتم إتمام تسجيل الدخول بعد! أكمل إدخال بريدك وكلمة السر في الصفحة أولاً قبل الحفظ."
-  override val aj360CookiesGuideTitle = "ما دور خانة الكوكيز (Cookies / Token) وكيف تستغلها؟"
-  override val aj360CookiesGuideBody = "الكوكيز (Cookies) أو رمز الجلسة (Bearer Token) هما بطاقة الدخول المؤقتة التي يثبت بها الموقع أنك مسجّل بحسابك دون الحاجة لإعادة إدخال كلمة المرور. أسهل طريقة: اضغط زر 'الدخول عبر المتصفح (WebView)' وسجّل دخولك مرة واحدة ليلتقطها التطبيق تلقائياً، أو انسخ Cookie / Token من متصفح الحاسوب (F12 → Network/Storage) وألصقه هنا لفتح جميع حلقات وبرامج الجزيرة 360."
-  override val catchupSortOrderTitle = "ترتيب حلقات كاتش أب (2M والجزيرة)"
-  override val catchupSortNewestFirst = "الأحدث أولاً (آخر الحلقات في الصفحة الأولى)"
-  override val catchupSortOldestFirst = "الأقدم أولاً"
-  override val catchupClearCacheButton = "مسح ذاكرة كاتش أب وتحديث الحلقات"
-  override val toastCatchupCacheCleared = "تم مسح ذاكرة كاتش أب وإعادة الجلب"
-  override val catchupOpenSettingsButton = "فتح إعدادات كاتش أب"
+  override val vavooCategory = "Vavoo"
+  override val vavooSubGeneral = "عامة (+ Canal+ فقط)"
+  override val vavooSubCanalPlus = "Canal+ (جميع القنوات)"
+  override val vavooSubCanalLive = "Canal+ Live (1–12)"
+  override val vavooSubSports = "رياضة (Infosport+ والبقية)"
+  override val vavooSubEnfants = "أطفال (Enfants)"
+  override val vavooSubMusique = "موسيقى (Musique)"
+  override val vavooSubDocumentaires = "وثائقيات (Documentaires)"
+  override val playerThemeTitle = "مظهر التطبيق (Thème)"
+  override val playerThemeDesc = "احتفظ بالمظهر الافتراضي الداكن أو فعّل ثيم ريسيبتور البرابول الأزرق بدون علامات السينيال."
+  override val themeDefaultLabel = "الافتراضي (Default)"
+  override val themeReceiverLabel = "ريسيبتور برابول (Parabole)"
 }
 
 private object FrenchStrings : AppStrings {
@@ -1128,7 +1026,6 @@ private object FrenchStrings : AppStrings {
   override val settingsTabPlaylists = "Listes"
   override val settingsTabNetwork = "Réseau"
   override val settingsTabRemote = "Télécommande"
-  override val settingsTabCatchup = "Replay"
   override val settingsTabDiagnostics = "Diagnostic"
   override val networkSectionTitle = "Connexion, DNS chiffré (DoH) & Proxy HLS"
   override val networkSectionDesc = "Utilisez DNS-over-HTTPS pour éviter le filtrage FAI ou passez par un Cloudflare Worker pour les flux géo-bloqués."
@@ -1357,7 +1254,7 @@ private object FrenchStrings : AppStrings {
   override val timeshiftDynamicBadge: (String) -> String = { dur -> "Timeshift $dur" }
   override val epgWatchTimeshiftButton = "Lire en Timeshift"
   override val epgTimeshiftBadge = "TIMESHIFT"
-  override val updateNoReleasesPublished = "Aucune version APK publiée sur GitHub pour le moment."
+  override val updateNoReleasesPublished = "Aucune version APK publiée sur rakkikhalid-eng/LiveTV pour le moment."
   override val settingsLogoCacheTitle = "Logos des chaînes hors ligne"
   override val settingsLogoCacheDesc = "Enregistre les logos sur l'appareil pour accélérer l'interface et éviter de les recharger à chaque ouverture."
   override val settingsLogoCacheToggleTitle = "Conserver les logos sur l'appareil"
@@ -1382,49 +1279,16 @@ private object FrenchStrings : AppStrings {
     "Remarque : si vous ignorez maintenant, la mise à jour reste toujours disponible dans Paramètres → Diagnostics."
   override val startupUpdateNowButton = "Mettre à jour"
   override val startupUpdateIgnoreButton = "Ignorer"
-  override val sportsCategory = "Sport"
-  override val drawerCategoriesToggle = "Catégories"
-  override val catchupMenuLabel = "Replay"
-  override val catchupTitle = "Replay & Émissions"
-  override val catchupSubtitle = "Émissions populaires et journaux en lecture directe dans l'app"
-  override val catchupChannelsTitle = "Chaînes"
-  override val catchupShowsTitle = "Émissions"
-  override val catchupEpisodesTitle = "Épisodes & Journaux"
-  override val catchupLoadingShows = "Chargement des émissions…"
-  override val catchupLoadingEpisodes = "Chargement des derniers épisodes…"
-  override val catchupResolvingVideo = "Préparation du flux vidéo…"
-  override val catchupNoEpisodes = "Aucun épisode disponible pour le moment. Appuyez sur Actualiser."
-  override val catchupPlayEpisodeButton = "Lire"
-  override val catchupBackToEpisodes = "Retour au Replay"
-  override val catchupRefreshButton = "Actualiser"
-  override val catchupEpisodeResolveFailed = "Impossible d'extraire un flux vidéo direct pour cet épisode."
-  override val catchupAuthRequiredHint = "Cette vidéo Al Jazeera 360 nécessite une connexion via la petite icône paramètres à côté d'Al Jazeera."
-  override val catchupAccountSettingsTooltip: (String) -> String = { name -> "Paramètres du compte $name" }
-  override val aj360AccountDialogTitle = "Compte Al Jazeera 360"
-  override val aj360AccountDialogSubtitle = "Connectez-vous pour lire les programmes Al Jazeera 360 directement dans l'application."
-  override val aj360AccountEmailLabel = "E-mail ou identifiant"
-  override val aj360AccountPasswordLabel = "Mot de passe"
-  override val aj360AccountManualSessionLabel = "Cookie de session / Bearer Token (optionnel)"
-  override val aj360AccountSignInButton = "Se connecter"
-  override val aj360AccountSigningIn = "Connexion…"
-  override val aj360AccountSignOutButton = "Se déconnecter"
-  override val aj360AccountConnectedStatus: (String) -> String = { email -> "Connecté : $email" }
-  override val aj360AccountSignedOutStatus = "Non connecté (flux publics)"
-  override val aj360AccountInvalidInput = "Saisissez votre e-mail et mot de passe ou un jeton de session."
-  override val aj360AccountSignInSuccess = "Connecté à Al Jazeera 360"
-  override val aj360AccountSignInFailed = "Échec de connexion directe. Essayez « Connexion via navigateur (WebView) » ci-dessous ou collez votre Cookie / Token."
-  override val catchupSettingsTitle = "Paramètres Replay & Comptes"
-  override val catchupSettingsDesc = "Gérez le compte Al Jazeera 360, les cookies de session, le tri par date et le cache 2M / Al Jazeera."
-  override val aj360WebViewSignInButton = "Connexion via navigateur (WebView)"
-  override val aj360WebViewDialogTitle = "Connexion Al Jazeera 360"
-  override val aj360WebViewDialogHint = "Connectez-vous sur la page officielle ci-dessous. LiveTV récupère automatiquement vos cookies et jeton."
-  override val aj360WebViewNotSignedIn = "Vous n'êtes pas encore connecté. Terminez la connexion sur la page avant d'enregistrer."
-  override val aj360CookiesGuideTitle = "À quoi servent les Cookies / Token et comment les utiliser ?"
-  override val aj360CookiesGuideBody = "Les cookies et le jeton (Token) servent de clé de session confirmant votre connexion sur aljazeera360.com. Le plus simple est de cliquer sur « Connexion via navigateur (WebView) » pour que LiveTV les capture automatiquement, ou de coller un Cookie / Bearer Token depuis les outils développeur."
-  override val catchupSortOrderTitle = "Tri des épisodes Replay"
-  override val catchupSortNewestFirst = "Plus récents d'abord (Page 1 à jour)"
-  override val catchupSortOldestFirst = "Plus anciens d'abord"
-  override val catchupClearCacheButton = "Vider le cache Replay"
-  override val toastCatchupCacheCleared = "Cache Replay effacé"
-  override val catchupOpenSettingsButton = "Paramètres Replay"
+  override val vavooCategory = "Vavoo"
+  override val vavooSubGeneral = "Général (+ Canal+)"
+  override val vavooSubCanalPlus = "Canal+ (Toutes les chaînes)"
+  override val vavooSubCanalLive = "Canal+ Live (1–12)"
+  override val vavooSubSports = "Sports (Infosport+ & Plus)"
+  override val vavooSubEnfants = "Enfants"
+  override val vavooSubMusique = "Musique"
+  override val vavooSubDocumentaires = "Documentaires"
+  override val playerThemeTitle = "Thème de l'application"
+  override val playerThemeDesc = "Garder l'interface sombre par défaut ou choisir le thème Récepteur Satellite (Parabole)."
+  override val themeDefaultLabel = "Par défaut (Sombre)"
+  override val themeReceiverLabel = "Récepteur Satellite (Parabole)"
 }

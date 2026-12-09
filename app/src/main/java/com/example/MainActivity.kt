@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import com.example.model.DpadUpDownAction
 import com.example.model.OkButtonAction
 import com.example.ui.MubasherPlayerScreen
@@ -42,7 +44,8 @@ class MainActivity : ComponentActivity() {
     }
 
     setContent {
-      MubasherTvTheme {
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+      MubasherTvTheme(themeMode = uiState.themeMode) {
         // Single stable BackHandler for system gesture back on phones; never thrashes OnBackPressedDispatcher
         BackHandler(enabled = true) {
           viewModel.handleBackPress()
@@ -113,15 +116,13 @@ class MainActivity : ComponentActivity() {
           return true
         }
 
-        // Let modal overlays, dialogs, EPG, Catchup, Settings, Exit Confirmation, Startup Update, and Debug Console handle D-Pad/Back natively
+        // Let modal overlays, dialogs, EPG, Settings, Exit Confirmation, Startup Update, and Debug Console handle D-Pad/Back natively
         if (state.isExitConfirmVisible ||
           state.isDebugLogVisible ||
           state.isStartupUpdateDialogVisible ||
           state.activeDialog != OsdDialog.NONE ||
           state.isSettingsVisible ||
-          state.isEpgScreenVisible ||
-          state.isCatchupScreenVisible ||
-          state.isAlJazeeraAccountDialogVisible
+          state.isEpgScreenVisible
         ) {
           return super.dispatchKeyEvent(event)
         }
@@ -133,63 +134,6 @@ class MainActivity : ComponentActivity() {
         if (state.isSidebarVisible) {
           viewModel.resetOsdTimers()
           return super.dispatchKeyEvent(event)
-        }
-
-        // Dedicated standalone Catchup VOD player key handling
-        if (state.playingCatchupEpisode != null) {
-          if (state.isCatchupControlsVisible) {
-            viewModel.resetOsdTimers()
-          }
-          when (event.keyCode) {
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_PLAY,
-            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-              viewModel.togglePlayPause()
-              return true
-            }
-            KeyEvent.KEYCODE_MEDIA_REWIND -> {
-              viewModel.seekPlaybackBy(-15_000L)
-              return true
-            }
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-              viewModel.seekPlaybackBy(+15_000L)
-              return true
-            }
-            KeyEvent.KEYCODE_CHANNEL_UP,
-            KeyEvent.KEYCODE_CHANNEL_DOWN -> {
-              return true
-            }
-            KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_ENTER -> {
-              if (!state.isCatchupControlsVisible) {
-                viewModel.showCatchupControls()
-                return true
-              }
-              return super.dispatchKeyEvent(event)
-            }
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-              if (!state.isCatchupControlsVisible) {
-                viewModel.seekPlaybackBy(-15_000L)
-                return true
-              }
-              return super.dispatchKeyEvent(event)
-            }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-              if (!state.isCatchupControlsVisible) {
-                viewModel.seekPlaybackBy(+15_000L)
-                return true
-              }
-              return super.dispatchKeyEvent(event)
-            }
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-              if (!state.isCatchupControlsVisible) {
-                viewModel.showCatchupControls()
-                return true
-              }
-              return super.dispatchKeyEvent(event)
-            }
-          }
         }
 
         // Dedicated standalone DVR Recording Player key handling (separate from Live TV channel switching)

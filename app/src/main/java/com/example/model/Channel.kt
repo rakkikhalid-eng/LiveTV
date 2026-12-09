@@ -99,3 +99,13 @@ data class RemotePreferences(
   val uiFocusSoundEnabled: Boolean = true,
   val showPlayerTopIcons: Boolean = true,
 )
+
+enum class AppThemeMode(val key: String) {
+  DEFAULT("default"),
+  RECEIVER("receiver");
+
+  companion object {
+    fun fromKey(raw: String?): AppThemeMode =
+      entries.firstOrNull { it.key == raw } ?: DEFAULT
+  }
+}

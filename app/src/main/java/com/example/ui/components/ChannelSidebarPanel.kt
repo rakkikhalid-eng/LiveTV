@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +44,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -70,7 +73,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
@@ -84,14 +89,18 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.config.AppConstants
+import com.example.data.PlaylistRepository
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
+import com.example.model.AppThemeMode
 import com.example.model.Channel
 import com.example.model.EpgProgram
 import com.example.model.EpgTimeFormatter
@@ -111,6 +120,19 @@ import com.example.ui.theme.BroadcastSurfaceElevated
 import com.example.ui.theme.BroadcastSurfaceGlass
 import com.example.ui.theme.BroadcastTextPrimary
 import com.example.ui.theme.BroadcastTextSecondary
+import com.example.ui.theme.LocalAppThemeMode
+import com.example.ui.theme.ReceiverBadgeBg
+import com.example.ui.theme.ReceiverBadgeBorder
+import com.example.ui.theme.ReceiverBorderBlue
+import com.example.ui.theme.ReceiverHeaderEnd
+import com.example.ui.theme.ReceiverHeaderStart
+import com.example.ui.theme.ReceiverPanelBottom
+import com.example.ui.theme.ReceiverPanelTop
+import com.example.ui.theme.ReceiverRowBg
+import com.example.ui.theme.ReceiverRowFocusBorder
+import com.example.ui.theme.ReceiverRowFocusEnd
+import com.example.ui.theme.ReceiverRowFocusStart
+import com.example.ui.theme.ReceiverTextSecondary
 import com.example.util.UiSoundEffects
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -135,7 +157,6 @@ fun ChannelSidebarPanel(
   onCloseSidebar: () -> Unit,
   onSelectPlaylist: (String) -> Unit,
   onSelectCategory: (String) -> Unit,
-  onOpenCatchup: () -> Unit = {},
   onOpenSettings: () -> Unit,
   onUserInteraction: () -> Unit,
   modifier: Modifier = Modifier,
@@ -167,7 +188,6 @@ fun ChannelSidebarPanel(
               showCompactBackButton = true,
               onSelectPlaylist = onSelectPlaylist,
               onSelectCategory = onSelectCategory,
-              onOpenCatchup = onOpenCatchup,
               onStepBackToChannels = onStepBackToChannels,
               onOpenSettings = onOpenSettings,
               onUserInteraction = onUserInteraction,
@@ -218,7 +238,6 @@ fun ChannelSidebarPanel(
                 showCompactBackButton = false,
                 onSelectPlaylist = onSelectPlaylist,
                 onSelectCategory = onSelectCategory,
-                onOpenCatchup = onOpenCatchup,
                 onStepBackToChannels = onStepBackToChannels,
                 onOpenSettings = onOpenSettings,
                 onUserInteraction = onUserInteraction,
@@ -276,6 +295,7 @@ private fun ChannelListColumn(
 ) {
   val strings = LocalAppStrings.current
   val language = LocalAppLanguage.current
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
   var timeshiftPickerChannel by remember { mutableStateOf<Channel?>(null) }
   var timeshiftReturnChannelId by remember { mutableStateOf<String?>(null) }
   var prevTimeshiftPickerChannel by remember { mutableStateOf<Channel?>(null) }
@@ -306,18 +326,75 @@ private fun ChannelListColumn(
     timeshiftPickerChannel = null
   }
 
+  val panelBackgroundModifier =
+    if (isReceiverTheme) {
+      Modifier
+        .background(Brush.verticalGradient(listOf(ReceiverPanelTop, ReceiverPanelBottom)))
+        .border(1.5.dp, ReceiverBorderBlue)
+    } else {
+      Modifier
+        .background(BroadcastSurfaceGlass)
+        .border(1.dp, BroadcastBorder)
+    }
+
   Column(
     modifier =
       modifier
         .fillMaxHeight()
-        .background(BroadcastSurfaceGlass)
-        .border(1.dp, BroadcastBorder)
+        .then(panelBackgroundModifier)
         .windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(horizontal = 10.dp, vertical = 12.dp)
         .focusGroup()
         .testTag("channel_sidebar_panel"),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
+    if (isReceiverTheme && !showCompactHeader) {
+      val headerTitle = categoryLabel(state.selectedCategory, strings)
+      Box(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Brush.horizontalGradient(listOf(ReceiverHeaderStart, ReceiverHeaderEnd)))
+            .border(1.dp, ReceiverRowFocusBorder.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+            .clickable {
+              onUserInteraction()
+              onSecondDpadLeft()
+            }
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .testTag("receiver_category_header_banner"),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.KeyboardArrowLeft,
+            contentDescription = strings.categoriesHeader,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+          )
+          Text(
+            text = headerTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+          )
+          Icon(
+            imageVector = Icons.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+          )
+        }
+      }
+    }
+
     if (showCompactHeader) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -330,8 +407,8 @@ private fun ChannelListColumn(
             onSecondDpadLeft()
           },
           shape = RoundedCornerShape(10.dp),
-          color = BroadcastSurfaceElevated,
-          border = BorderStroke(1.dp, BroadcastBorder),
+          color = if (isReceiverTheme) ReceiverHeaderStart else BroadcastSurfaceElevated,
+          border = BorderStroke(1.dp, if (isReceiverTheme) ReceiverRowFocusBorder else BroadcastBorder),
           modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("mobile_open_drawer_button"),
         ) {
           Row(
@@ -362,8 +439,8 @@ private fun ChannelListColumn(
             onOpenSettings()
           },
           shape = RoundedCornerShape(10.dp),
-          color = BroadcastSurfaceElevated,
-          border = BorderStroke(1.dp, BroadcastBorder),
+          color = if (isReceiverTheme) ReceiverBadgeBg else BroadcastSurfaceElevated,
+          border = BorderStroke(1.dp, if (isReceiverTheme) ReceiverBorderBlue else BroadcastBorder),
           modifier = Modifier.minimumInteractiveComponentSize().size(44.dp).testTag("sidebar_settings_button"),
         ) {
           Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -379,8 +456,8 @@ private fun ChannelListColumn(
         Surface(
           onClick = onCloseSidebar,
           shape = RoundedCornerShape(10.dp),
-          color = BroadcastSurfaceElevated,
-          border = BorderStroke(1.dp, BroadcastBorder),
+          color = if (isReceiverTheme) ReceiverBadgeBg else BroadcastSurfaceElevated,
+          border = BorderStroke(1.dp, if (isReceiverTheme) ReceiverBorderBlue else BroadcastBorder),
           modifier = Modifier.minimumInteractiveComponentSize().size(44.dp).testTag("sidebar_close_button"),
         ) {
           Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -400,25 +477,87 @@ private fun ChannelListColumn(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         state.availableCategories.forEach { category ->
-          val isSelected = category == state.selectedCategory
+          val isVavooGroup =
+            category == CategoryKeys.VAVOO &&
+              (state.selectedCategory == CategoryKeys.VAVOO ||
+                PlaylistRepository.VavooSubCategory.fromKey(state.selectedCategory) != null)
+          val isSelected = category == state.selectedCategory || isVavooGroup
           Surface(
             onClick = {
               onUserInteraction()
               onSelectCategory(category)
             },
             shape = RoundedCornerShape(50),
-            color = if (isSelected) Color.White else BroadcastSurfaceElevated,
-            border = BorderStroke(1.dp, if (isSelected) Color.White else BroadcastBorder),
+            color =
+              when {
+                isReceiverTheme && isSelected -> ReceiverRowFocusStart
+                isReceiverTheme -> ReceiverBadgeBg
+                isSelected -> Color.White
+                else -> BroadcastSurfaceElevated
+              },
+            border =
+              BorderStroke(
+                1.dp,
+                when {
+                  isReceiverTheme && isSelected -> ReceiverRowFocusBorder
+                  isReceiverTheme -> ReceiverBorderBlue
+                  isSelected -> Color.White
+                  else -> BroadcastBorder
+                },
+              ),
             modifier = Modifier.minimumInteractiveComponentSize().testTag("mobile_chip_$category"),
           ) {
             Text(
               text = categoryLabel(category, strings),
               style = MaterialTheme.typography.labelSmall,
-              color = if (isSelected) Color(0xFF090A0D) else BroadcastTextPrimary,
+              color = if (isSelected && !isReceiverTheme) Color(0xFF090A0D) else Color.White,
               fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
               maxLines = 1,
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
+          }
+        }
+      }
+
+      val isVavooActive =
+        state.selectedCategory == CategoryKeys.VAVOO ||
+          PlaylistRepository.VavooSubCategory.fromKey(state.selectedCategory) != null
+      if (isVavooActive) {
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          PlaylistRepository.VavooSubCategory.entries.forEach { sub ->
+            val subSelected = state.selectedCategory == sub.categoryKey
+            Surface(
+              onClick = {
+                onUserInteraction()
+                onSelectCategory(sub.categoryKey)
+              },
+              shape = RoundedCornerShape(50),
+              color =
+                when {
+                  isReceiverTheme && subSelected -> ReceiverRowFocusStart
+                  isReceiverTheme -> ReceiverBadgeBg.copy(alpha = 0.85f)
+                  subSelected -> Color.White
+                  else -> BroadcastSurfaceElevated
+                },
+              border =
+                BorderStroke(
+                  1.dp,
+                  if (subSelected) Color.White else if (isReceiverTheme) ReceiverBorderBlue else BroadcastBorder,
+                ),
+              modifier = Modifier.minimumInteractiveComponentSize().testTag("mobile_chip_${sub.categoryKey}"),
+            ) {
+              Text(
+                text = categoryLabel(sub.categoryKey, strings),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (subSelected && !isReceiverTheme) Color(0xFF090A0D) else Color.White,
+                fontWeight = if (subSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+              )
+            }
           }
         }
       }
@@ -598,6 +737,7 @@ private fun ChannelListColumn(
 
             CleanNexTvChannelRow(
               channelId = channel.id,
+              channelNumber = channel.number,
               channelName = channel.displayName(language),
               logoUrl = channel.logoUrl,
               programTitle = programTitleProvider(channel),
@@ -1327,16 +1467,24 @@ private fun categoryLabel(category: String, strings: com.example.i18n.AppStrings
     CategoryKeys.ALL -> strings.allChannelsCategory
     CategoryKeys.FAVORITES -> strings.favoritesCategory
     CategoryKeys.RECORDINGS -> strings.recordingsCategory
-    CategoryKeys.SPORTS -> strings.sportsCategory
     CategoryKeys.NEWS -> strings.newsCategory
     CategoryKeys.SNRT_MAROC -> strings.snrtMarocCategory
     CategoryKeys.FRANCE_TNT -> strings.franceTntCategory
+    CategoryKeys.VAVOO -> strings.vavooCategory
+    CategoryKeys.VAVOO_GENERAL -> strings.vavooSubGeneral
+    CategoryKeys.VAVOO_CANAL_PLUS -> strings.vavooSubCanalPlus
+    CategoryKeys.VAVOO_CANAL_LIVE -> strings.vavooSubCanalLive
+    CategoryKeys.VAVOO_SPORTS -> strings.vavooSubSports
+    CategoryKeys.VAVOO_ENFANTS -> strings.vavooSubEnfants
+    CategoryKeys.VAVOO_MUSIQUE -> strings.vavooSubMusique
+    CategoryKeys.VAVOO_DOCUMENTAIRES -> strings.vavooSubDocumentaires
     else -> category
   }
 
 @Composable
 private fun CleanNexTvChannelRow(
   channelId: String,
+  channelNumber: Int,
   channelName: String,
   logoUrl: String,
   programTitle: String,
@@ -1358,27 +1506,64 @@ private fun CleanNexTvChannelRow(
   testTag: String,
   modifier: Modifier = Modifier,
 ) {
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
   var isFocused by remember { mutableStateOf(false) }
 
+  val scale by animateFloatAsState(
+    targetValue = if (isReceiverTheme && isFocused) 1.032f else 1f,
+    animationSpec = tween(durationMillis = 120),
+    label = "channel_row_scale",
+  )
+
   val borderColor =
-    when {
-      isFocused -> Color.White
-      isSelected -> Color.White.copy(alpha = 0.65f)
-      else -> BroadcastBorder.copy(alpha = 0.45f)
+    if (isReceiverTheme) {
+      when {
+        isFocused -> ReceiverRowFocusBorder
+        isSelected -> ReceiverBorderBlue
+        else -> ReceiverBorderBlue.copy(alpha = 0.28f)
+      }
+    } else {
+      when {
+        isFocused -> Color.White
+        isSelected -> Color.White.copy(alpha = 0.65f)
+        else -> BroadcastBorder.copy(alpha = 0.45f)
+      }
     }
 
-  val containerColor =
-    when {
-      isFocused -> BroadcastCardFocused
-      isSelected -> Color.White.copy(alpha = 0.10f)
-      else -> BroadcastSurfaceElevated.copy(alpha = 0.60f)
+  val rowBgModifier =
+    if (isReceiverTheme) {
+      val brush =
+        when {
+          isFocused -> Brush.horizontalGradient(listOf(ReceiverRowFocusStart, ReceiverRowFocusEnd))
+          isSelected ->
+            Brush.horizontalGradient(
+              listOf(ReceiverHeaderStart.copy(alpha = 0.55f), ReceiverHeaderEnd.copy(alpha = 0.35f))
+            )
+          else -> Brush.horizontalGradient(listOf(ReceiverRowBg, ReceiverRowBg.copy(alpha = 0.25f)))
+        }
+      Modifier.background(brush)
+    } else {
+      val containerColor =
+        when {
+          isFocused -> BroadcastCardFocused
+          isSelected -> Color.White.copy(alpha = 0.10f)
+          else -> BroadcastSurfaceElevated.copy(alpha = 0.60f)
+        }
+      Modifier.background(containerColor)
     }
+
+  val cornerShape = RoundedCornerShape(if (isReceiverTheme) 9.dp else 12.dp)
 
   Row(
     modifier =
       modifier
         .fillMaxWidth()
-        .heightIn(min = 66.dp)
+        .padding(horizontal = if (isReceiverTheme) 3.dp else 0.dp)
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
+        .heightIn(min = if (isReceiverTheme) 56.dp else 66.dp)
         .minimumInteractiveComponentSize()
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .then(if (firstFocusRequester != null) Modifier.focusRequester(firstFocusRequester) else Modifier)
@@ -1434,20 +1619,33 @@ private fun CleanNexTvChannelRow(
           }
         }
         .focusable()
-        .clip(RoundedCornerShape(12.dp))
-        .background(containerColor)
-        .border(if (isFocused) 2.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+        .clip(cornerShape)
+        .then(rowBgModifier)
+        .border(if (isFocused) 2.dp else 1.dp, borderColor, cornerShape)
         .clickable(onClick = onClick)
-        .padding(horizontal = 10.dp, vertical = 9.dp)
+        .padding(
+          horizontal = if (isReceiverTheme) 8.dp else 10.dp,
+          vertical = if (isReceiverTheme) 7.dp else 9.dp,
+        )
         .testTag(testTag),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    horizontalArrangement = Arrangement.spacedBy(if (isReceiverTheme) 8.dp else 10.dp),
   ) {
+    if (isReceiverTheme) {
+      Text(
+        text = channelNumber.coerceAtLeast(1).toString().padStart(4, '0'),
+        style = MaterialTheme.typography.labelLarge,
+        color = Color.White,
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+      )
+    }
+
     ChannelLogoBadge(
       logoUrl = logoUrl,
       channelName = channelName,
-      size = 44.dp,
-      isCircular = true,
+      size = if (isReceiverTheme) 36.dp else 44.dp,
+      isCircular = !isReceiverTheme,
       isHighlighted = isFocused || isSelected,
     )
 
@@ -1457,16 +1655,41 @@ private fun CleanNexTvChannelRow(
         style = MaterialTheme.typography.titleMedium,
         color = Color.White,
         fontWeight = FontWeight.Bold,
+        fontSize = if (isReceiverTheme && isFocused) 16.sp else 15.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
       Text(
         text = programTitle,
         style = MaterialTheme.typography.bodySmall,
-        color = if (isFocused) Color.White.copy(alpha = 0.88f) else BroadcastTextSecondary,
+        color =
+          when {
+            isFocused -> Color.White.copy(alpha = 0.94f)
+            isReceiverTheme -> ReceiverTextSecondary
+            else -> BroadcastTextSecondary
+          },
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
+    }
+
+    if (isReceiverTheme) {
+      Box(
+        modifier =
+          Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(ReceiverBadgeBg.copy(alpha = 0.9f))
+            .border(1.dp, ReceiverBadgeBorder, RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp),
+      ) {
+        Text(
+          text = "HD",
+          style = MaterialTheme.typography.labelSmall,
+          color = Color.White,
+          fontWeight = FontWeight.ExtraBold,
+          fontSize = 10.sp,
+        )
+      }
     }
 
     if (hasTimeshift && onOpenTimeshift != null) {
@@ -1515,28 +1738,43 @@ private fun PlaylistCategoryDrawer(
   showCompactBackButton: Boolean,
   onSelectPlaylist: (String) -> Unit,
   onSelectCategory: (String) -> Unit,
-  onOpenCatchup: () -> Unit,
   onStepBackToChannels: () -> Unit,
   onOpenSettings: () -> Unit,
   onUserInteraction: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val strings = LocalAppStrings.current
-  val packageCategories =
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
+  val isVavooSelected =
+    selectedCategory == CategoryKeys.VAVOO ||
+      PlaylistRepository.VavooSubCategory.fromKey(selectedCategory) != null
+  var isVavooExpanded by remember { mutableStateOf(isVavooSelected) }
+  val topCategories =
     remember(categories) {
-      categories.filterNot { it == CategoryKeys.ALL }
+      categories.filterNot {
+        it == CategoryKeys.ALL || it == CategoryKeys.VAVOO
+      }
     }
-  var isCategoryExpanded by remember { mutableStateOf(false) }
+
+  val drawerBgModifier =
+    if (isReceiverTheme) {
+      Modifier
+        .background(Brush.verticalGradient(listOf(ReceiverPanelTop, ReceiverPanelBottom)))
+        .border(1.5.dp, ReceiverBorderBlue)
+    } else {
+      Modifier
+        .background(Color(0xF5090A0D))
+        .border(1.dp, BroadcastBorder)
+    }
 
   @OptIn(ExperimentalFoundationApi::class)
   CompositionLocalProvider(LocalBringIntoViewSpec provides EdgeOnlyBringIntoViewSpec) {
     Column(
       modifier =
         modifier
-          .widthIn(min = 230.dp, max = 275.dp)
+          .widthIn(min = 230.dp, max = 278.dp)
           .fillMaxHeight()
-          .background(Color(0xF5090A0D))
-          .border(1.dp, BroadcastBorder)
+          .then(drawerBgModifier)
           .windowInsetsPadding(WindowInsets.safeDrawing)
           .padding(horizontal = 12.dp, vertical = 14.dp)
           .verticalScroll(rememberScrollState())
@@ -1547,13 +1785,13 @@ private fun PlaylistCategoryDrawer(
     if (showCompactBackButton) {
       Surface(
         onClick = {
-          isCategoryExpanded = false
+          isVavooExpanded = false
           onUserInteraction()
           onStepBackToChannels()
         },
         shape = RoundedCornerShape(10.dp),
-        color = BroadcastSurfaceElevated,
-        border = BorderStroke(1.dp, BroadcastBorder),
+        color = if (isReceiverTheme) ReceiverHeaderStart else BroadcastSurfaceElevated,
+        border = BorderStroke(1.dp, if (isReceiverTheme) ReceiverRowFocusBorder else BroadcastBorder),
         modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("drawer_back_to_channels_button"),
       ) {
         Row(
@@ -1570,10 +1808,29 @@ private fun PlaylistCategoryDrawer(
           Icon(
             imageVector = Icons.Rounded.Close,
             contentDescription = strings.actionClose,
-            tint = BroadcastTextSecondary,
+            tint = Color.White,
             modifier = Modifier.size(18.dp),
           )
         }
+      }
+    }
+
+    if (isReceiverTheme) {
+      Box(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.horizontalGradient(listOf(ReceiverHeaderStart, ReceiverHeaderEnd)))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = strings.categoriesHeader,
+          style = MaterialTheme.typography.labelLarge,
+          color = Color.White,
+          fontWeight = FontWeight.ExtraBold,
+        )
       }
     }
 
@@ -1594,16 +1851,15 @@ private fun PlaylistCategoryDrawer(
         focusRequester = if (isActive) drawerFocusRequester else null,
         channelListFocusRequester = channelListFocusRequester,
         onStepRight = {
-          isCategoryExpanded = false
           onStepBackToChannels()
         },
         onClick = {
-          isCategoryExpanded = false
+          isVavooExpanded = false
           onUserInteraction()
           onSelectPlaylist(source.id)
         },
         onFocused = {
-          isCategoryExpanded = false
+          isVavooExpanded = false
           onUserInteraction()
         },
         testTag = "drawer_playlist_${source.id}",
@@ -1611,11 +1867,11 @@ private fun PlaylistCategoryDrawer(
     }
 
     HorizontalDivider(
-      color = BroadcastBorder,
+      color = if (isReceiverTheme) ReceiverBorderBlue.copy(alpha = 0.55f) else BroadcastBorder,
       modifier = Modifier.padding(vertical = 6.dp),
     )
 
-    // 1. All Channels (always visible at top-level)
+    // 1. All Channels
     DrawerItemRow(
       label = strings.allChannelsCategory,
       isSelected = selectedCategory == CategoryKeys.ALL,
@@ -1623,117 +1879,116 @@ private fun PlaylistCategoryDrawer(
       focusRequester = null,
       channelListFocusRequester = channelListFocusRequester,
       onStepRight = {
-        isCategoryExpanded = false
         onStepBackToChannels()
       },
       onClick = {
-        isCategoryExpanded = false
+        isVavooExpanded = false
         onUserInteraction()
         onSelectCategory(CategoryKeys.ALL)
       },
       onFocused = {
-        isCategoryExpanded = false
+        isVavooExpanded = false
         onUserInteraction()
       },
       testTag = "drawer_category_${CategoryKeys.ALL}",
     )
 
-    // 2. Category toggle with down/up arrow revealing all packages (auto-collapses when moving outside)
-    val isPackageSelected = selectedCategory != CategoryKeys.ALL
+    // 2. Top-level categories: Favorites, Recordings, News, Moroccan TV, France TNT (+ any custom groups)
+    topCategories.forEach { category ->
+      val isSelected = category == selectedCategory
+      val label = categoryLabel(category, strings)
+      DrawerItemRow(
+        label = label,
+        isSelected = isSelected,
+        iconPainter =
+          when (category) {
+            CategoryKeys.FAVORITES -> rememberVectorPainter(Icons.Rounded.Star)
+            CategoryKeys.RECORDINGS -> painterResource(R.drawable.ic_schedule)
+            else -> null
+          },
+        iconTint =
+          when (category) {
+            CategoryKeys.FAVORITES -> BroadcastAmber
+            CategoryKeys.RECORDINGS -> BroadcastLiveDot
+            else -> Color.White
+          },
+        focusRequester = null,
+        channelListFocusRequester = channelListFocusRequester,
+        onStepRight = {
+          onStepBackToChannels()
+        },
+        onClick = {
+          isVavooExpanded = false
+          onUserInteraction()
+          onSelectCategory(category)
+        },
+        onFocused = {
+          isVavooExpanded = false
+          onUserInteraction()
+        },
+        testTag = "drawer_category_$category",
+      )
+    }
+
+    // 3. Expandable Vavoo category with 7 structured sub-categories
     DrawerItemRow(
-      label = strings.drawerCategoriesToggle,
-      isSelected = isPackageSelected && !isCategoryExpanded,
+      label = strings.vavooCategory,
+      isSelected = isVavooSelected && !isVavooExpanded,
       iconPainter = rememberVectorPainter(Icons.Rounded.Menu),
       trailingIconPainter =
         rememberVectorPainter(
-          if (isCategoryExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown
+          if (isVavooExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown
         ),
       focusRequester = null,
       channelListFocusRequester = channelListFocusRequester,
       onStepRight = {
-        isCategoryExpanded = false
         onStepBackToChannels()
       },
       onClick = {
-        isCategoryExpanded = !isCategoryExpanded
+        isVavooExpanded = !isVavooExpanded
         onUserInteraction()
+        if (isVavooExpanded) {
+          onSelectCategory(CategoryKeys.VAVOO)
+        }
       },
       onFocused = onUserInteraction,
-      testTag = "drawer_categories_toggle",
+      testTag = "drawer_category_${CategoryKeys.VAVOO}",
     )
 
-    AnimatedVisibility(visible = isCategoryExpanded) {
+    AnimatedVisibility(visible = isVavooExpanded) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(start = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        packageCategories.forEach { category ->
-          val isSelected = category == selectedCategory
-          val label = categoryLabel(category, strings)
+        PlaylistRepository.VavooSubCategory.entries.forEach { sub ->
+          val subSelected = selectedCategory == sub.categoryKey
           DrawerItemRow(
-            label = label,
-            isSelected = isSelected,
-            iconPainter =
-              when (category) {
-                CategoryKeys.FAVORITES -> rememberVectorPainter(Icons.Rounded.Star)
-                CategoryKeys.RECORDINGS -> painterResource(R.drawable.ic_schedule)
-                CategoryKeys.SPORTS -> rememberVectorPainter(Icons.Rounded.PlayArrow)
-                else -> null
-              },
-            iconTint =
-              when (category) {
-                CategoryKeys.FAVORITES -> BroadcastAmber
-                CategoryKeys.RECORDINGS -> BroadcastLiveDot
-                CategoryKeys.SPORTS -> BroadcastEmerald
-                else -> Color.White
-              },
+            label = categoryLabel(sub.categoryKey, strings),
+            isSelected = subSelected,
+            iconPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+            iconTint = if (isReceiverTheme) ReceiverRowFocusBorder else BroadcastEmerald,
             focusRequester = null,
             channelListFocusRequester = channelListFocusRequester,
             onStepRight = {
-              isCategoryExpanded = false
               onStepBackToChannels()
             },
             onClick = {
               onUserInteraction()
-              onSelectCategory(category)
+              onSelectCategory(sub.categoryKey)
             },
             onFocused = onUserInteraction,
-            testTag = "drawer_category_$category",
+            testTag = "drawer_category_${sub.categoryKey}",
           )
         }
       }
     }
 
-    // 3. Catchup top-level menu item (focusing or clicking auto-collapses Category)
-    DrawerItemRow(
-      label = strings.catchupMenuLabel,
-      isSelected = false,
-      iconPainter = painterResource(R.drawable.ic_schedule),
-      iconTint = BroadcastAmber,
-      focusRequester = null,
-      channelListFocusRequester = channelListFocusRequester,
-      onStepRight = {
-        isCategoryExpanded = false
-        onStepBackToChannels()
-      },
-      onClick = {
-        isCategoryExpanded = false
-        onUserInteraction()
-        onOpenCatchup()
-      },
-      onFocused = {
-        isCategoryExpanded = false
-        onUserInteraction()
-      },
-      testTag = "drawer_catchup_button",
-    )
-
     HorizontalDivider(
-      color = BroadcastBorder,
+      color = if (isReceiverTheme) ReceiverBorderBlue.copy(alpha = 0.55f) else BroadcastBorder,
       modifier = Modifier.padding(vertical = 6.dp),
     )
 
-    // 4. Settings item (focusing or clicking auto-collapses Category)
+    // 4. Settings item (auto-collapses Vavoo sub-categories)
     DrawerItemRow(
       label = strings.actionSettings,
       isSelected = false,
@@ -1742,16 +1997,15 @@ private fun PlaylistCategoryDrawer(
       focusRequester = null,
       channelListFocusRequester = channelListFocusRequester,
       onStepRight = {
-        isCategoryExpanded = false
         onStepBackToChannels()
       },
       onClick = {
-        isCategoryExpanded = false
+        isVavooExpanded = false
         onUserInteraction()
         onOpenSettings()
       },
       onFocused = {
-        isCategoryExpanded = false
+        isVavooExpanded = false
         onUserInteraction()
       },
       testTag = "drawer_settings_button",
@@ -1761,7 +2015,7 @@ private fun PlaylistCategoryDrawer(
       Text(
         text = strings.drawerHint,
         style = MaterialTheme.typography.labelSmall,
-        color = BroadcastTextSecondary,
+        color = if (isReceiverTheme) ReceiverTextSecondary else BroadcastTextSecondary,
         modifier = Modifier.padding(top = 6.dp, start = 6.dp, end = 6.dp),
       )
     }
@@ -1784,25 +2038,57 @@ private fun DrawerItemRow(
   testTag: String,
 ) {
   val itemContext = LocalContext.current
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
   var isFocused by remember { mutableStateOf(false) }
 
-  Surface(
-    onClick = onClick,
-    shape = RoundedCornerShape(10.dp),
-    color =
+  val scale by animateFloatAsState(
+    targetValue = if (isReceiverTheme && isFocused) 1.03f else 1f,
+    animationSpec = tween(durationMillis = 120),
+    label = "drawer_item_scale",
+  )
+
+  val surfaceColor =
+    if (isReceiverTheme) {
+      when {
+        isFocused -> ReceiverRowFocusStart
+        isSelected -> ReceiverHeaderStart.copy(alpha = 0.55f)
+        else -> ReceiverRowBg
+      }
+    } else {
       when {
         isFocused -> BroadcastCardFocused
         isSelected -> Color.White.copy(alpha = 0.14f)
         else -> BroadcastSurfaceElevated
-      },
+      }
+    }
+
+  val borderColor =
+    if (isReceiverTheme) {
+      when {
+        isFocused -> ReceiverRowFocusBorder
+        isSelected -> ReceiverRowFocusBorder.copy(alpha = 0.7f)
+        else -> ReceiverBorderBlue.copy(alpha = 0.45f)
+      }
+    } else {
+      if (isFocused) Color.White else if (isSelected) Color.White.copy(alpha = 0.65f) else BroadcastBorder
+    }
+
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(10.dp),
+    color = surfaceColor,
     border =
       BorderStroke(
         width = if (isFocused || isSelected) 1.5.dp else 1.dp,
-        color = if (isFocused) Color.White else if (isSelected) Color.White.copy(alpha = 0.65f) else BroadcastBorder,
+        color = borderColor,
       ),
     modifier =
       Modifier
         .fillMaxWidth()
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
         .minimumInteractiveComponentSize()
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .focusProperties { right = channelListFocusRequester }
@@ -1832,15 +2118,17 @@ private fun DrawerItemRow(
         Icon(
           painter = iconPainter,
           contentDescription = null,
-          tint = if (isSelected || isFocused) iconTint else BroadcastTextSecondary,
+          tint =
+            if (isSelected || isFocused || isReceiverTheme) iconTint
+            else BroadcastTextSecondary,
           modifier = Modifier.size(18.dp),
         )
       }
       Text(
         text = label,
         style = MaterialTheme.typography.bodyMedium,
-        color = if (isFocused || isSelected) Color.White else BroadcastTextPrimary,
-        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+        color = if (isFocused || isSelected || isReceiverTheme) Color.White else BroadcastTextPrimary,
+        fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
@@ -1849,14 +2137,14 @@ private fun DrawerItemRow(
         Icon(
           painter = trailingIconPainter,
           contentDescription = null,
-          tint = if (isFocused) Color.White else BroadcastTextSecondary,
+          tint = if (isFocused || isReceiverTheme) Color.White else BroadcastTextSecondary,
           modifier = Modifier.size(18.dp),
         )
       } else if (isSelected) {
         Icon(
           imageVector = Icons.Rounded.Check,
           contentDescription = null,
-          tint = BroadcastEmerald,
+          tint = if (isReceiverTheme) Color.White else BroadcastEmerald,
           modifier = Modifier.size(16.dp),
         )
       }

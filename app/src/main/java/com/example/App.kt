@@ -71,7 +71,7 @@ class App : Application(), ImageLoaderFactory {
           when {
             explicitUa.isNotEmpty() -> explicitUa
             host.endsWith("wikimedia.org") || host.endsWith("wikipedia.org") ->
-              "LiveTV/${BuildConfig.VERSION_NAME} (https://github.com/rakki.khalid/LiveTV)"
+              "LiveTV/${BuildConfig.VERSION_NAME} (https://github.com/rakkikhalid-eng/LiveTV)"
             else -> AppConstants.STREAM_USER_AGENT
           }
 
@@ -222,15 +222,6 @@ class App : Application(), ImageLoaderFactory {
           host.endsWith("beinsports.com") ||
             host.endsWith("kwikmotion.com") ||
             urlStr.contains("beinsports", ignoreCase = true)
-        val needsAlJazeera360Headers =
-          host.endsWith("aljazeera360.com") ||
-            host.endsWith("aljazeera.net") ||
-            host.endsWith("onvesper.com") ||
-            host.endsWith("getaj.net")
-        val needsYoutubeHeaders =
-          host.endsWith("youtube.com") ||
-            host.endsWith("youtu.be") ||
-            host.endsWith("googlevideo.com")
 
         if (!hasExplicitReferer && !isProxied) {
           when {
@@ -310,14 +301,6 @@ class App : Application(), ImageLoaderFactory {
               builder.header("Referer", "https://www.beinsports.com/")
               builder.header("Origin", "https://www.beinsports.com")
             }
-            needsAlJazeera360Headers -> {
-              builder.header("Referer", "https://www.aljazeera360.com/")
-              builder.header("Origin", "https://www.aljazeera360.com")
-            }
-            needsYoutubeHeaders -> {
-              builder.header("Referer", "https://www.youtube.com/")
-              builder.header("Origin", "https://www.youtube.com")
-            }
           }
         }
         chain.proceed(builder.build())
@@ -389,7 +372,7 @@ class App : Application(), ImageLoaderFactory {
         .okHttpClient(sharedOkHttpClient)
         .memoryCache {
           MemoryCache.Builder(this)
-            .maxSizePercent(0.18)
+            .maxSizePercent(0.10)
             .build()
         }
         .diskCache {

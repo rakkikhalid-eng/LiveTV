@@ -21,12 +21,12 @@ import org.robolectric.annotation.Config
 class PlaylistRepositoryTest {
 
   @Test
-  fun `loads all 65 bundled direct channels across categories without removed channels`() = runTest {
+  fun `loads all 113 bundled and Vavoo channels across categories without removed channels`() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = PlaylistRepository(context)
     val playlist = repo.loadCachedOrBundledPlaylist()
 
-    assertEquals(65, playlist.channels.size)
+    assertEquals(113, playlist.channels.size)
     assertEquals("https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz", playlist.epgUrl)
     assertEquals("aljazeera_ar", playlist.channels[0].id)
     assertEquals("الجزيرة", playlist.channels[0].nameAr)
@@ -47,9 +47,11 @@ class PlaylistRepositoryTest {
     assertEquals("fr_canalplus_sport360", playlist.channels[62].id)
     assertEquals("vavoo://fr/fr_canalplus_sport360", playlist.channels[62].streamUrl)
     assertEquals("sports_bein_news", playlist.channels[63].id)
-    assertEquals("Sports", playlist.channels[63].category)
+    assertEquals(PlaylistRepository.CATEGORY_NEWS, playlist.channels[63].category)
     assertEquals("fr_infosport", playlist.channels[64].id)
-    assertEquals("Sports", playlist.channels[64].category)
+    assertEquals(PlaylistRepository.CATEGORY_FRANCE_TNT, playlist.channels[64].category)
+    assertTrue(playlist.channels.any { it.id == "fr_canalplus_live12" && it.category == PlaylistRepository.CATEGORY_VAVOO })
+    assertTrue(playlist.channels.any { it.id == "fr_eurosport1" && it.category == PlaylistRepository.CATEGORY_VAVOO })
     assertFalse(
       playlist.channels.any {
         it.id == "fr_lcp" || it.id == "fr_publicsenat" || it.id == "fr_kto"

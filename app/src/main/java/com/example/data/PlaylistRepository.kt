@@ -49,6 +49,7 @@ class PlaylistRepository(private val context: Context) {
     val remotePreferences: RemotePreferences,
     val networkPreferences: NetworkPreferences,
     val epgTimeZoneMode: EpgTimeZoneMode = EpgTimeZoneMode.MOROCCO,
+    val themeMode: com.example.model.AppThemeMode = com.example.model.AppThemeMode.DEFAULT,
     val playlistSources: List<PlaylistSource>,
     val activeSource: PlaylistSource,
     val playlistData: PlaylistData,
@@ -367,24 +368,21 @@ class PlaylistRepository(private val context: Context) {
     }
   }
 
-  fun getCatchupSortOrder(): com.example.model.CatchupSortOrder =
+  fun getThemeMode(): com.example.model.AppThemeMode =
     try {
-      com.example.model.CatchupSortOrder.fromKey(
-        prefs.getString(
-          AppConstants.KEY_CATCHUP_SORT_ORDER,
-          com.example.model.CatchupSortOrder.NEWEST_FIRST.key,
-        )
+      com.example.model.AppThemeMode.fromKey(
+        prefs.getString(AppConstants.KEY_APP_THEME_MODE, com.example.model.AppThemeMode.DEFAULT.key)
       )
     } catch (t: Throwable) {
-      AppLogger.logError("getCatchupSortOrder", t)
-      com.example.model.CatchupSortOrder.NEWEST_FIRST
+      AppLogger.logError("getThemeMode", t)
+      com.example.model.AppThemeMode.DEFAULT
     }
 
-  fun saveCatchupSortOrder(order: com.example.model.CatchupSortOrder) {
+  fun saveThemeMode(mode: com.example.model.AppThemeMode) {
     try {
-      prefs.edit().putString(AppConstants.KEY_CATCHUP_SORT_ORDER, order.key).apply()
+      prefs.edit().putString(AppConstants.KEY_APP_THEME_MODE, mode.key).apply()
     } catch (t: Throwable) {
-      AppLogger.logError("saveCatchupSortOrder", t)
+      AppLogger.logError("saveThemeMode", t)
     }
   }
 
@@ -843,6 +841,7 @@ class PlaylistRepository(private val context: Context) {
       val remotePrefs = getRemotePreferences()
       val networkPrefs = getNetworkPreferences()
       val epgTimeZoneMode = getEpgTimeZoneMode()
+      val themeMode = getThemeMode()
       NetworkRuntimeConfig.update(networkPrefs)
       com.example.player.FranceTntStreamResolver.onRememberedUrlsChanged = { updatedMap ->
         saveRememberedFranceUrls(updatedMap)
@@ -859,6 +858,7 @@ class PlaylistRepository(private val context: Context) {
         remotePreferences = remotePrefs,
         networkPreferences = networkPrefs,
         epgTimeZoneMode = epgTimeZoneMode,
+        themeMode = themeMode,
         playlistSources = sources,
         activeSource = activeSource,
         playlistData = playlist,
@@ -1457,22 +1457,179 @@ class PlaylistRepository(private val context: Context) {
     return 0L
   }
 
+  enum class VavooSubCategory(val categoryKey: String) {
+    GENERAL("vavoo_general"),
+    CANAL_PLUS("vavoo_canal_plus"),
+    CANAL_LIVE("vavoo_canal_live"),
+    SPORTS("vavoo_sports"),
+    ENFANTS("vavoo_enfants"),
+    MUSIQUE("vavoo_musique"),
+    DOCUMENTAIRES("vavoo_documentaires");
+
+    companion object {
+      fun fromKey(raw: String?): VavooSubCategory? =
+        entries.firstOrNull { it.categoryKey.equals(raw?.trim(), ignoreCase = true) }
+    }
+  }
+
   companion object {
     const val CATEGORY_NEWS = "News"
     const val CATEGORY_SNRT_MAROC = "SNRT Maroc"
     const val CATEGORY_FRANCE_TNT = "France TNT"
-    const val CATEGORY_SPORTS = "Sports"
+    const val CATEGORY_VAVOO = "Vavoo"
 
-    val SPORTS_CHANNEL_IDS =
+    val VAVOO_GENERAL_IDS: List<String> =
       listOf(
-        "sports_bein_news",
-        "snrt_arryadia",
-        "fr_lequipe",
-        "fr_infosport",
+        "fr_tf1",
+        "fr_france2",
+        "fr_france3",
+        "fr_france4",
+        "fr_france5",
+        "fr_m6",
+        "fr_canalplus",
+        "fr_w9",
+        "fr_tmc",
+        "fr_tfx",
+        "fr_6ter",
+        "fr_tf1_series_films",
+        "fr_cherie25",
+        "fr_rtl9",
+        "fr_paris_premiere",
+        "fr_teva",
+        "fr_tv5monde_fbs",
+        "fr_tv5monde_info",
+        "fr_france24",
+        "fr_franceinfo",
+        "fr_bfmtv",
+        "fr_cnews",
+        "fr_euronews",
+        "fr_bfmbusiness",
+        "fr_lci",
+      )
+
+    val VAVOO_CANAL_PLUS_IDS: List<String> =
+      listOf(
+        "fr_canalplus",
+        "fr_canalplus_cinema",
+        "fr_canalplus_series",
+        "fr_canalplus_family",
+        "fr_canalplus_docs",
+        "fr_canalplus_boxoffice",
+        "fr_canalplus_grand_ecran",
+        "fr_ocs",
         "fr_canalplus_sport",
         "fr_canalplus_foot",
         "fr_canalplus_sport360",
       )
+
+    val VAVOO_CANAL_LIVE_IDS: List<String> =
+      (1..12).map { "fr_canalplus_live$it" }
+
+    val VAVOO_SPORTS_IDS: List<String> =
+      listOf(
+        "fr_infosport",
+        "fr_lequipe",
+        "fr_canalplus_sport",
+        "fr_canalplus_foot",
+        "fr_canalplus_sport360",
+        "fr_eurosport1",
+        "fr_eurosport2",
+        "fr_bein_sports1",
+        "fr_bein_sports2",
+        "fr_bein_sports3",
+        "fr_rmc_sport1",
+        "fr_rmc_sport2",
+        "fr_automoto",
+        "fr_equidia",
+      )
+
+    val VAVOO_ENFANTS_IDS: List<String> =
+      listOf(
+        "fr_gulli",
+        "fr_canalplus_family",
+        "fr_disney_channel",
+        "fr_cartoon_network",
+        "fr_boomerang",
+        "fr_nickelodeon",
+        "fr_tiji",
+        "fr_canal_j",
+        "fr_teletoon_plus",
+        "fr_piwi_plus",
+        "fr_mangas",
+      )
+
+    val VAVOO_MUSIQUE_IDS: List<String> =
+      listOf(
+        "fr_cstar",
+        "fr_m6_music",
+        "fr_mcm",
+        "fr_nrj_hits",
+        "fr_rfm_tv",
+        "fr_trace_urban",
+        "fr_mtv_hits",
+        "fr_mezzo",
+        "fr_melody",
+      )
+
+    val VAVOO_DOCUMENTAIRES_IDS: List<String> =
+      listOf(
+        "fr_arte",
+        "fr_rmcdecouverte",
+        "fr_rmcstory",
+        "fr_canalplus_docs",
+        "fr_planete_plus",
+        "fr_planete_crime",
+        "fr_planete_aventure",
+        "fr_nat_geo",
+        "fr_nat_geo_wild",
+        "fr_discovery",
+        "fr_discovery_science",
+        "fr_ushuaia_tv",
+        "fr_histoire_tv",
+        "fr_toute_lhistoire",
+        "fr_seasons",
+        "fr_animaux",
+      )
+
+    private val ALL_VAVOO_IDS_ORDERED: List<String> =
+      (
+        VAVOO_GENERAL_IDS +
+          VAVOO_CANAL_PLUS_IDS +
+          VAVOO_CANAL_LIVE_IDS +
+          VAVOO_SPORTS_IDS +
+          VAVOO_ENFANTS_IDS +
+          VAVOO_MUSIQUE_IDS +
+          VAVOO_DOCUMENTAIRES_IDS
+        ).distinct()
+
+    fun orderedIdsForVavooSubCategory(subCategory: VavooSubCategory?): List<String> =
+      when (subCategory) {
+        VavooSubCategory.GENERAL -> VAVOO_GENERAL_IDS
+        VavooSubCategory.CANAL_PLUS -> VAVOO_CANAL_PLUS_IDS
+        VavooSubCategory.CANAL_LIVE -> VAVOO_CANAL_LIVE_IDS
+        VavooSubCategory.SPORTS -> VAVOO_SPORTS_IDS
+        VavooSubCategory.ENFANTS -> VAVOO_ENFANTS_IDS
+        VavooSubCategory.MUSIQUE -> VAVOO_MUSIQUE_IDS
+        VavooSubCategory.DOCUMENTAIRES -> VAVOO_DOCUMENTAIRES_IDS
+        null -> ALL_VAVOO_IDS_ORDERED
+      }
+
+    fun filterChannelsForVavoo(
+      channels: List<Channel>,
+      subCategory: VavooSubCategory?,
+    ): List<Channel> {
+      val orderedIds = orderedIdsForVavooSubCategory(subCategory)
+      val byId = channels.associateBy { it.id.trim().lowercase(Locale.US) }
+      val mapped = orderedIds.mapNotNull { id -> byId[id] }
+      if (subCategory != null) return mapped
+      val mappedIds = mapped.map { it.id.trim().lowercase(Locale.US) }.toSet()
+      val extraVavoo =
+        channels.filter { ch ->
+          ch.category.equals(CATEGORY_VAVOO, ignoreCase = true) &&
+            ch.id.trim().lowercase(Locale.US) !in mappedIds
+        }
+      return mapped + extraVavoo
+    }
 
     private val EPG_TVG_ALIASES: Map<String, List<String>> =
       mapOf(
@@ -1521,6 +1678,16 @@ class PlaylistRepository(private val context: Context) {
         "OCS.fr" to listOf("OCS.fr", "OCSMax.fr", "OCSChoc.fr", "OCSGeants.fr", "fr_ocs"),
         "CanalPlusLive1.fr" to listOf("CanalPlusLive1.fr", "Canal+Live1.fr", "CanalPlusEvent1.fr", "fr_canalplus_live1"),
         "CanalPlusLive2.fr" to listOf("CanalPlusLive2.fr", "Canal+Live2.fr", "CanalPlusEvent2.fr", "fr_canalplus_live2"),
+        "CanalPlusLive3.fr" to listOf("CanalPlusLive3.fr", "Canal+Live3.fr", "fr_canalplus_live3"),
+        "CanalPlusLive4.fr" to listOf("CanalPlusLive4.fr", "Canal+Live4.fr", "fr_canalplus_live4"),
+        "CanalPlusLive5.fr" to listOf("CanalPlusLive5.fr", "Canal+Live5.fr", "fr_canalplus_live5"),
+        "CanalPlusLive6.fr" to listOf("CanalPlusLive6.fr", "Canal+Live6.fr", "fr_canalplus_live6"),
+        "CanalPlusLive7.fr" to listOf("CanalPlusLive7.fr", "Canal+Live7.fr", "fr_canalplus_live7"),
+        "CanalPlusLive8.fr" to listOf("CanalPlusLive8.fr", "Canal+Live8.fr", "fr_canalplus_live8"),
+        "CanalPlusLive9.fr" to listOf("CanalPlusLive9.fr", "Canal+Live9.fr", "fr_canalplus_live9"),
+        "CanalPlusLive10.fr" to listOf("CanalPlusLive10.fr", "Canal+Live10.fr", "fr_canalplus_live10"),
+        "CanalPlusLive11.fr" to listOf("CanalPlusLive11.fr", "Canal+Live11.fr", "fr_canalplus_live11"),
+        "CanalPlusLive12.fr" to listOf("CanalPlusLive12.fr", "Canal+Live12.fr", "fr_canalplus_live12"),
         "TF1SeriesFilms.fr" to listOf("TF1SeriesFilms.fr", "TF1SériesFilms.fr", "HD1.fr", "fr_tf1_series_films"),
         "Cherie25.fr" to listOf("Cherie25.fr", "Chérie25.fr", "fr_cherie25"),
         "RTL9.fr" to listOf("RTL9.fr", "fr_rtl9"),
@@ -1529,6 +1696,44 @@ class PlaylistRepository(private val context: Context) {
         "CanalPlusSport.fr" to listOf("CanalPlusSport.fr", "Canal+Sport.fr", "fr_canalplus_sport"),
         "CanalPlusFoot.fr" to listOf("CanalPlusFoot.fr", "Canal+Foot.fr", "fr_canalplus_foot"),
         "CanalPlusSport360.fr" to listOf("CanalPlusSport360.fr", "Canal+Sport360.fr", "CanalPlusDecale.fr", "fr_canalplus_sport360"),
+        "Eurosport1.fr" to listOf("Eurosport1.fr", "Eurosport.fr", "fr_eurosport1"),
+        "Eurosport2.fr" to listOf("Eurosport2.fr", "fr_eurosport2"),
+        "beINSports1.fr" to listOf("beINSports1.fr", "beINSport1.fr", "fr_bein_sports1"),
+        "beINSports2.fr" to listOf("beINSports2.fr", "beINSport2.fr", "fr_bein_sports2"),
+        "beINSports3.fr" to listOf("beINSports3.fr", "beINSport3.fr", "fr_bein_sports3"),
+        "RMCSport1.fr" to listOf("RMCSport1.fr", "fr_rmc_sport1"),
+        "RMCSport2.fr" to listOf("RMCSport2.fr", "fr_rmc_sport2"),
+        "Automoto.fr" to listOf("Automoto.fr", "ABMoteurs.fr", "fr_automoto"),
+        "Equidia.fr" to listOf("Equidia.fr", "fr_equidia"),
+        "DisneyChannel.fr" to listOf("DisneyChannel.fr", "fr_disney_channel"),
+        "CartoonNetwork.fr" to listOf("CartoonNetwork.fr", "fr_cartoon_network"),
+        "Boomerang.fr" to listOf("Boomerang.fr", "fr_boomerang"),
+        "Nickelodeon.fr" to listOf("Nickelodeon.fr", "fr_nickelodeon"),
+        "Tiji.fr" to listOf("Tiji.fr", "TiJi.fr", "fr_tiji"),
+        "CanalJ.fr" to listOf("CanalJ.fr", "fr_canal_j"),
+        "TeletoonPlus.fr" to listOf("TeletoonPlus.fr", "Télétoon.fr", "fr_teletoon_plus"),
+        "PiwiPlus.fr" to listOf("PiwiPlus.fr", "Piwi.fr", "fr_piwi_plus"),
+        "Mangas.fr" to listOf("Mangas.fr", "fr_mangas"),
+        "M6Music.fr" to listOf("M6Music.fr", "fr_m6_music"),
+        "MCM.fr" to listOf("MCM.fr", "fr_mcm"),
+        "NRJHits.fr" to listOf("NRJHits.fr", "fr_nrj_hits"),
+        "RFMTV.fr" to listOf("RFMTV.fr", "fr_rfm_tv"),
+        "TraceUrban.fr" to listOf("TraceUrban.fr", "fr_trace_urban"),
+        "MTVHits.fr" to listOf("MTVHits.fr", "MTV.fr", "fr_mtv_hits"),
+        "Mezzo.fr" to listOf("Mezzo.fr", "fr_mezzo"),
+        "Melody.fr" to listOf("Melody.fr", "fr_melody"),
+        "PlanetePlus.fr" to listOf("PlanetePlus.fr", "Planète+.fr", "fr_planete_plus"),
+        "PlanetePlusCrime.fr" to listOf("PlanetePlusCrime.fr", "PlaneteCI.fr", "fr_planete_crime"),
+        "PlanetePlusAventure.fr" to listOf("PlanetePlusAventure.fr", "PlaneteAE.fr", "fr_planete_aventure"),
+        "NationalGeographic.fr" to listOf("NationalGeographic.fr", "NatGeo.fr", "fr_nat_geo"),
+        "NatGeoWild.fr" to listOf("NatGeoWild.fr", "NationalGeographicWild.fr", "fr_nat_geo_wild"),
+        "DiscoveryChannel.fr" to listOf("DiscoveryChannel.fr", "Discovery.fr", "fr_discovery"),
+        "DiscoveryScience.fr" to listOf("DiscoveryScience.fr", "fr_discovery_science"),
+        "UshuaiaTV.fr" to listOf("UshuaiaTV.fr", "UshuaïaTV.fr", "fr_ushuaia_tv"),
+        "HistoireTV.fr" to listOf("HistoireTV.fr", "Histoire.fr", "fr_histoire_tv"),
+        "TouteLHistoire.fr" to listOf("TouteLHistoire.fr", "fr_toute_lhistoire"),
+        "Seasons.fr" to listOf("Seasons.fr", "fr_seasons"),
+        "Animaux.fr" to listOf("Animaux.fr", "fr_animaux"),
         "beINNews.qa" to listOf("beINNews.qa", "beINSportsNews.qa", "sports_bein_news"),
       )
 
@@ -2357,10 +2562,10 @@ class PlaylistRepository(private val context: Context) {
         ),
       )
 
-    val BUILT_IN_SPORTS_CHANNELS: List<Channel> =
+    val BUILT_IN_NEWS_EXTRA_CHANNELS: List<Channel> =
       listOf(
         Channel(
-          number = 46,
+          number = 64,
           id = "sports_bein_news",
           nameAr = "بين سبورت الإخبارية",
           nameEn = "beIN Sports News",
@@ -2369,28 +2574,117 @@ class PlaylistRepository(private val context: Context) {
           backupStreamUrl = com.example.player.NewsStreamResolver.BEIN_NEWS_CANONICAL_BACKUP,
           programTitle = "الأخبار الرياضية المباشرة والتغطيات الخاصة",
           epgId = "beINNews.qa",
-          category = CATEGORY_SPORTS,
+          category = CATEGORY_NEWS,
           country = "QA",
-          status = "online",
-        ),
-        Channel(
-          number = 47,
-          id = "fr_infosport",
-          nameAr = "إنفوسبورت+",
-          nameEn = "Infosport+",
-          logoUrl = "https://fr.wikipedia.org/wiki/Special:FilePath/Infosport%2B_2015.svg?width=320",
-          streamUrl = com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PRIMARY,
-          backupStreamUrl = com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PARATV,
-          programTitle = "Toute l'actualité sportive en direct",
-          epgId = "InfosportPlus.fr",
-          category = CATEGORY_SPORTS,
-          country = "FR",
           status = "online",
         ),
       )
 
+    val BUILT_IN_VAVOO_EXTRA_CHANNELS: List<Channel> =
+      buildList {
+        add(
+          Channel(
+            number = 65,
+            id = "fr_infosport",
+            nameAr = "إنفوسبورت+",
+            nameEn = "Infosport+",
+            logoUrl = "https://fr.wikipedia.org/wiki/Special:FilePath/Infosport%2B_2015.svg?width=320",
+            streamUrl = com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PRIMARY,
+            backupStreamUrl = com.example.player.VavooStreamResolver.vavooUriFor(com.example.player.FranceTntStreamResolver.KEY_INFOSPORT),
+            programTitle = "Toute l'actualité sportive en direct",
+            epgId = "InfosportPlus.fr",
+            category = CATEGORY_FRANCE_TNT,
+            country = "FR",
+            status = "online",
+          )
+        )
+        // Canal+ Live 3..12
+        for (liveIdx in 3..12) {
+          val key = "fr_canalplus_live$liveIdx"
+          add(
+            Channel(
+              number = 63 + liveIdx,
+              id = key,
+              nameAr = "كنال+ لايف $liveIdx (Canal+ Live $liveIdx)",
+              nameEn = "Canal+ Live $liveIdx",
+              logoUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Canal%2B_2024.svg?width=320",
+              streamUrl = com.example.player.VavooStreamResolver.vavooUriFor(key),
+              backupStreamUrl = "",
+              programTitle = "Événements et direct Canal+",
+              epgId = "CanalPlusLive$liveIdx.fr",
+              category = CATEGORY_VAVOO,
+              country = "FR",
+              status = "online",
+            )
+          )
+        }
+        fun vavooChannel(
+          id: String,
+          nameAr: String,
+          nameEn: String,
+          logoUrl: String,
+          programTitle: String,
+          epgId: String,
+        ) = Channel(
+          number = 0,
+          id = id,
+          nameAr = nameAr,
+          nameEn = nameEn,
+          logoUrl = logoUrl,
+          streamUrl = com.example.player.VavooStreamResolver.vavooUriFor(id),
+          backupStreamUrl = "",
+          programTitle = programTitle,
+          epgId = epgId,
+          category = CATEGORY_VAVOO,
+          country = "FR",
+          status = "online",
+        )
+        // Vavoo Sports
+        add(vavooChannel("fr_eurosport1", "يوروسبورت 1 (Eurosport 1)", "Eurosport 1", "https://commons.wikimedia.org/wiki/Special:FilePath/Eurosport_1_logo_(2015).svg?width=320", "Compétitions sportives en direct", "Eurosport1.fr"))
+        add(vavooChannel("fr_eurosport2", "يوروسبورت 2 (Eurosport 2)", "Eurosport 2", "https://commons.wikimedia.org/wiki/Special:FilePath/Eurosport_2_logo_(2015).svg?width=320", "Sport international en direct", "Eurosport2.fr"))
+        add(vavooChannel("fr_bein_sports1", "بين سبورت 1 فرنسية (beIN Sports 1)", "beIN Sports 1 FR", "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/BeIN_Sports_logo.svg/320px-BeIN_Sports_logo.svg.png", "Football et grands événements", "beINSports1.fr"))
+        add(vavooChannel("fr_bein_sports2", "بين سبورت 2 فرنسية (beIN Sports 2)", "beIN Sports 2 FR", "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/BeIN_Sports_logo.svg/320px-BeIN_Sports_logo.svg.png", "Ligues européennes en direct", "beINSports2.fr"))
+        add(vavooChannel("fr_bein_sports3", "بين سبورت 3 فرنسية (beIN Sports 3)", "beIN Sports 3 FR", "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/BeIN_Sports_logo.svg/320px-BeIN_Sports_logo.svg.png", "Tennis, handball et omnisports", "beINSports3.fr"))
+        add(vavooChannel("fr_rmc_sport1", "آر إم سي سبورت 1 (RMC Sport 1)", "RMC Sport 1", "https://commons.wikimedia.org/wiki/Special:FilePath/Logo_RMC_Sport_2018.svg?width=320", "Football et sports de combat", "RMCSport1.fr"))
+        add(vavooChannel("fr_rmc_sport2", "آر إم سي سبورت 2 (RMC Sport 2)", "RMC Sport 2", "https://commons.wikimedia.org/wiki/Special:FilePath/Logo_RMC_Sport_2018.svg?width=320", "Omnisports et compétitions en direct", "RMCSport2.fr"))
+        add(vavooChannel("fr_automoto", "أوتوموتو (Automoto)", "Automoto La Chaîne", "https://commons.wikimedia.org/wiki/Special:FilePath/Automoto_la_chaine.png?width=320", "Sports mécaniques et automobile", "Automoto.fr"))
+        add(vavooChannel("fr_equidia", "إيكويديا (Equidia)", "Equidia", "https://commons.wikimedia.org/wiki/Special:FilePath/Equidia_logo_2018.svg?width=320", "Courses hippiques en direct", "Equidia.fr"))
+        // Vavoo Enfants
+        add(vavooChannel("fr_disney_channel", "ديزني تشانيل (Disney Channel)", "Disney Channel FR", "https://commons.wikimedia.org/wiki/Special:FilePath/2024_Disney_Channel_logo.svg?width=320", "Dessins animés et séries jeunesse", "DisneyChannel.fr"))
+        add(vavooChannel("fr_cartoon_network", "كارتون نتورك (Cartoon Network)", "Cartoon Network FR", "https://commons.wikimedia.org/wiki/Special:FilePath/Cartoon_Network_2010_logo.svg?width=320", "Animation et humour jeunesse", "CartoonNetwork.fr"))
+        add(vavooChannel("fr_boomerang", "بوميرانغ (Boomerang)", "Boomerang FR", "https://commons.wikimedia.org/wiki/Special:FilePath/Boomerang_logo_2014.svg?width=320", "Classiques de l'animation", "Boomerang.fr"))
+        add(vavooChannel("fr_nickelodeon", "نيكلوديون (Nickelodeon)", "Nickelodeon FR", "https://commons.wikimedia.org/wiki/Special:FilePath/Nickelodeon_2023_logo.svg?width=320", "Séries et animation jeunesse", "Nickelodeon.fr"))
+        add(vavooChannel("fr_tiji", "تيجي (TiJi)", "TiJi", "https://commons.wikimedia.org/wiki/Special:FilePath/TiJi_2016.svg?width=320", "Éveil et programmes tout-petits", "Tiji.fr"))
+        add(vavooChannel("fr_canal_j", "كنال جي (Canal J)", "Canal J", "https://commons.wikimedia.org/wiki/Special:FilePath/Logo_Canal_J_2016.svg?width=320", "Aventures et animation jeunesse", "CanalJ.fr"))
+        add(vavooChannel("fr_teletoon_plus", "تيليتون+ (TéléTOON+)", "TéléTOON+", "https://commons.wikimedia.org/wiki/Special:FilePath/T%C3%A9l%C3%A9toon%2B_2017.svg?width=320", "Dessins animés et jeunesse", "TeletoonPlus.fr"))
+        add(vavooChannel("fr_piwi_plus", "بيوي+ (Piwi+)", "Piwi+", "https://commons.wikimedia.org/wiki/Special:FilePath/Piwi%2B_logo_2017.svg?width=320", "Programmes préscolaires", "PiwiPlus.fr"))
+        add(vavooChannel("fr_mangas", "مانغاز (Mangas)", "Mangas", "https://commons.wikimedia.org/wiki/Special:FilePath/Logo_Mangas_2014.svg?width=320", "Animés japonais et mangas", "Mangas.fr"))
+        // Vavoo Musique
+        add(vavooChannel("fr_m6_music", "إم 6 ميوزيك (M6 Music)", "M6 Music", "https://commons.wikimedia.org/wiki/Special:FilePath/M6_Music_logo_2020.svg?width=320", "Clips et hits musicaux", "M6Music.fr"))
+        add(vavooChannel("fr_mcm", "إم سي إم (MCM)", "MCM", "https://commons.wikimedia.org/wiki/Special:FilePath/MCM_2021.svg?width=320", "Musique pop et divertissement", "MCM.fr"))
+        add(vavooChannel("fr_nrj_hits", "إن آر جي هيتس (NRJ Hits)", "NRJ Hits", "https://commons.wikimedia.org/wiki/Special:FilePath/NRJ_Hits_logo.svg?width=320", "Les plus grands hits du moment", "NRJHits.fr"))
+        add(vavooChannel("fr_rfm_tv", "آر إف إم تيفي (RFM TV)", "RFM TV", "https://commons.wikimedia.org/wiki/Special:FilePath/RFM_TV_2014.svg?width=320", "Le meilleur de la musique", "RFMTV.fr"))
+        add(vavooChannel("fr_trace_urban", "تراس أوربان (Trace Urban)", "Trace Urban", "https://commons.wikimedia.org/wiki/Special:FilePath/TRACE_Urban_logo.svg?width=320", "Musique urbaine, hip-hop et R&B", "TraceUrban.fr"))
+        add(vavooChannel("fr_mtv_hits", "إم تي في هيتس (MTV Hits)", "MTV Hits FR", "https://commons.wikimedia.org/wiki/Special:FilePath/MTV_Hits_2021_logo.svg?width=320", "Clips musicaux non-stop", "MTVHits.fr"))
+        add(vavooChannel("fr_mezzo", "ميزو (Mezzo)", "Mezzo", "https://commons.wikimedia.org/wiki/Special:FilePath/Mezzo_logo_2017.svg?width=320", "Musique classique, opéra et jazz", "Mezzo.fr"))
+        add(vavooChannel("fr_melody", "ميلودي (Melody)", "Melody TV", "https://commons.wikimedia.org/wiki/Special:FilePath/Melody_logo_2014.svg?width=320", "Variétés et chanson française", "Melody.fr"))
+        // Vavoo Documentaires
+        add(vavooChannel("fr_planete_plus", "بلانيت+ (Planète+)", "Planète+", "https://commons.wikimedia.org/wiki/Special:FilePath/Plan%C3%A8te%2B_2016.svg?width=320", "Documentaires histoire et société", "PlanetePlus.fr"))
+        add(vavooChannel("fr_planete_crime", "بلانيت+ كرايم (Planète+ Crime)", "Planète+ Crime", "https://commons.wikimedia.org/wiki/Special:FilePath/Plan%C3%A8te%2B_Crime_2021.svg?width=320", "Enquêtes et faits divers", "PlanetePlusCrime.fr"))
+        add(vavooChannel("fr_planete_aventure", "بلانيت+ أفنتور (Planète+ Aventure)", "Planète+ Aventure", "https://commons.wikimedia.org/wiki/Special:FilePath/Plan%C3%A8te%2B_Aventure_2021.svg?width=320", "Aventure, nature et exploration", "PlanetePlusAventure.fr"))
+        add(vavooChannel("fr_nat_geo", "ناشيونال جيوغرافيك (National Geographic)", "National Geographic FR", "https://commons.wikimedia.org/wiki/Special:FilePath/Natgeologo.svg?width=320", "Science, nature et découvertes", "NationalGeographic.fr"))
+        add(vavooChannel("fr_nat_geo_wild", "ناشيونال جيوغرافيك وايلد (Nat Geo Wild)", "Nat Geo Wild FR", "https://commons.wikimedia.org/wiki/Special:FilePath/National_Geographic_Wild_logo.svg?width=320", "Faune sauvage et nature", "NatGeoWild.fr"))
+        add(vavooChannel("fr_discovery", "ديسكفري (Discovery Channel)", "Discovery Channel FR", "https://commons.wikimedia.org/wiki/Special:FilePath/2019_Discovery_logo.svg?width=320", "Ingénierie, survie et découvertes", "DiscoveryChannel.fr"))
+        add(vavooChannel("fr_discovery_science", "ديسكفري ساينس (Discovery Science)", "Discovery Science FR", "https://commons.wikimedia.org/wiki/Special:FilePath/Discovery_Science_2017.svg?width=320", "Sciences, espace et technologies", "DiscoveryScience.fr"))
+        add(vavooChannel("fr_ushuaia_tv", "أوشوايا تيفي (Ushuaïa TV)", "Ushuaïa TV", "https://commons.wikimedia.org/wiki/Special:FilePath/Ushua%C3%AFa_TV_logo_2015.svg?width=320", "Environnement et grands espaces", "UshuaiaTV.fr"))
+        add(vavooChannel("fr_histoire_tv", "هيستوار تيفي (Histoire TV)", "Histoire TV", "https://commons.wikimedia.org/wiki/Special:FilePath/Histoire_TV_2019.svg?width=320", "Histoire, civilisations et patrimoine", "HistoireTV.fr"))
+        add(vavooChannel("fr_toute_lhistoire", "توت ليستوار (Toute l'Histoire)", "Toute l'Histoire", "https://commons.wikimedia.org/wiki/Special:FilePath/Logo_Toute_l%27Histoire_2015.svg?width=320", "Documentaires historiques", "TouteLHistoire.fr"))
+        add(vavooChannel("fr_seasons", "سيزونز (Seasons)", "Seasons", "https://commons.wikimedia.org/wiki/Special:FilePath/Seasons_2015.svg?width=320", "Nature, pêche et plein air", "Seasons.fr"))
+        add(vavooChannel("fr_animaux", "أنيمو (Animaux)", "Animaux", "https://commons.wikimedia.org/wiki/Special:FilePath/Animaux_logo_2014.svg?width=320", "Monde animalier et biodiversité", "Animaux.fr"))
+      }
+
     val INSTANT_FALLBACK_CHANNELS: List<Channel> =
-      (BASE_NEWS_CHANNELS + ALL_BUILT_IN_MOROCCAN_CHANNELS + BUILT_IN_FRANCE_TNT_CHANNELS + BUILT_IN_SPORTS_CHANNELS)
+      (BASE_NEWS_CHANNELS + ALL_BUILT_IN_MOROCCAN_CHANNELS + BUILT_IN_FRANCE_TNT_CHANNELS + BUILT_IN_NEWS_EXTRA_CHANNELS + BUILT_IN_VAVOO_EXTRA_CHANNELS)
         .mapIndexed { index, ch ->
           ch.copy(number = index + 1)
         }
@@ -2411,10 +2705,8 @@ class PlaylistRepository(private val context: Context) {
           trimmed.equals("tnt", ignoreCase = true) ||
           trimmed.equals("tnt france", ignoreCase = true) ||
           trimmed.equals("tnt الفرنسية", ignoreCase = true) -> CATEGORY_FRANCE_TNT
-        trimmed.equals(CATEGORY_SPORTS, ignoreCase = true) ||
-          trimmed.equals("sport", ignoreCase = true) ||
-          trimmed.equals("الرياضية", ignoreCase = true) ||
-          trimmed.equals("رياضة", ignoreCase = true) -> CATEGORY_SPORTS
+        trimmed.equals(CATEGORY_VAVOO, ignoreCase = true) -> CATEGORY_VAVOO
+        VavooSubCategory.fromKey(trimmed) != null -> VavooSubCategory.fromKey(trimmed)!!.categoryKey
         else -> trimmed
       }
     }
@@ -2612,11 +2904,11 @@ class PlaylistRepository(private val context: Context) {
                       },
                     backupStreamUrl =
                       if (isStaleBackup) {
-                        com.example.player.FranceTntStreamResolver.CANONICAL_INFOSPORT_PARATV
+                        com.example.player.VavooStreamResolver.vavooUriFor(com.example.player.FranceTntStreamResolver.KEY_INFOSPORT)
                       } else {
                         existing.backupStreamUrl
                       },
-                    category = CATEGORY_SPORTS,
+                    category = CATEGORY_FRANCE_TNT,
                   )
                 }
 
@@ -2675,7 +2967,7 @@ class PlaylistRepository(private val context: Context) {
                       } else {
                         existing.backupStreamUrl
                       },
-                    category = CATEGORY_SPORTS,
+                    category = CATEGORY_NEWS,
                   )
                 }
 
@@ -2725,8 +3017,16 @@ class PlaylistRepository(private val context: Context) {
           normUrl !in existingUrls && normId !in existingIds && normEpg !in existingIds
         }
 
-      val missingSports =
-        BUILT_IN_SPORTS_CHANNELS.filter { ch ->
+      val missingNewsExtras =
+        BUILT_IN_NEWS_EXTRA_CHANNELS.filter { ch ->
+          val normUrl = normalizeStreamUrl(ch.streamUrl)
+          val normId = ch.id.trim().lowercase(Locale.US)
+          val normEpg = ch.epgId.trim().lowercase(Locale.US)
+          normUrl !in existingUrls && normId !in existingIds && normEpg !in existingIds
+        }
+
+      val missingVavooExtras =
+        BUILT_IN_VAVOO_EXTRA_CHANNELS.filter { ch ->
           val normUrl = normalizeStreamUrl(ch.streamUrl)
           val normId = ch.id.trim().lowercase(Locale.US)
           val normEpg = ch.epgId.trim().lowercase(Locale.US)
@@ -2734,10 +3034,38 @@ class PlaylistRepository(private val context: Context) {
         }
 
       val merged =
-        (upgradedWithAlJazeeraNow + missingMoroccan + missingFranceTnt + missingSports).mapIndexed { idx, channel ->
-          channel.copy(number = idx + 1)
-        }
+        (upgradedWithAlJazeeraNow + missingMoroccan + missingFranceTnt + missingNewsExtras + missingVavooExtras)
+          .mapIndexed { idx, channel ->
+            channel.copy(number = idx + 1)
+          }
       return data.copy(channels = merged)
+    }
+
+    @Volatile private var cachedEpgSourceRef: Map<String, ChannelEpg>? = null
+    @Volatile private var cachedNormalizedEpgMap: Map<String, ChannelEpg> = emptyMap()
+    @Volatile private var cachedStrippedEpgMap: Map<String, ChannelEpg> = emptyMap()
+
+    private fun getOrBuildEpgIndexes(
+      epgMap: Map<String, ChannelEpg>,
+    ): Pair<Map<String, ChannelEpg>, Map<String, ChannelEpg>> {
+      if (cachedEpgSourceRef === epgMap) {
+        return cachedNormalizedEpgMap to cachedStrippedEpgMap
+      }
+      val normalized = HashMap<String, ChannelEpg>(epgMap.size * 2)
+      val stripped = HashMap<String, ChannelEpg>(epgMap.size)
+      epgMap.forEach { (k, v) ->
+        normalized.putIfAbsent(k.trim().lowercase(Locale.US), v)
+        if (!k.startsWith("name:")) {
+          val token = k.substringBefore('.').lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "")
+          if (token.length >= 2) {
+            stripped.putIfAbsent(token, v)
+          }
+        }
+      }
+      cachedNormalizedEpgMap = normalized
+      cachedStrippedEpgMap = stripped
+      cachedEpgSourceRef = epgMap
+      return normalized to stripped
     }
 
     fun findEpgForChannel(
@@ -2745,6 +3073,11 @@ class PlaylistRepository(private val context: Context) {
       epgMap: Map<String, ChannelEpg>,
     ): ChannelEpg? {
       if (epgMap.isEmpty()) return null
+
+      channel.epgId.takeIf { it.isNotBlank() }?.let { epgMap[it]?.let { found -> return found } }
+      channel.id.takeIf { it.isNotBlank() }?.let { epgMap[it]?.let { found -> return found } }
+
+      val (normalizedMap, strippedMap) = getOrBuildEpgIndexes(epgMap)
 
       val candidates = buildList {
         if (channel.epgId.isNotBlank()) add(channel.epgId)
@@ -2755,29 +3088,20 @@ class PlaylistRepository(private val context: Context) {
           ?.let { addAll(it.value) }
         if (channel.nameEn.isNotBlank()) add("name:${channel.nameEn.trim().lowercase(Locale.US)}")
         if (channel.nameAr.isNotBlank()) add("name:${channel.nameAr.trim().lowercase(Locale.US)}")
-      }.distinct()
+      }
 
       for (key in candidates) {
         epgMap[key]?.let { return it }
+        normalizedMap[key.trim().lowercase(Locale.US)]?.let { return it }
       }
 
-      val normalizedMap = epgMap.entries.associateBy { it.key.trim().lowercase(Locale.US) }
-      for (key in candidates) {
-        normalizedMap[key.trim().lowercase(Locale.US)]?.value?.let { return it }
-      }
-
-      val strippedChannelTokens =
+      val tokenCandidates =
         listOf(channel.epgId.substringBefore('.'), channel.nameEn, channel.id.removePrefix("fr_"))
           .map { it.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "") }
-          .filter { it.length >= 2 }
-      if (strippedChannelTokens.isNotEmpty()) {
-        val fuzzyMatch =
-          epgMap.entries.firstOrNull { (k, _) ->
-            if (k.startsWith("name:")) return@firstOrNull false
-            val normXmlPrefix = k.substringBefore('.').lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "")
-            normXmlPrefix in strippedChannelTokens
-          }
-        if (fuzzyMatch != null) return fuzzyMatch.value
+      for (token in tokenCandidates) {
+        if (token.length >= 2) {
+          strippedMap[token]?.let { return it }
+        }
       }
       return null
     }
@@ -2785,7 +3109,8 @@ class PlaylistRepository(private val context: Context) {
     fun snrtHourlyTitles(channel: Channel, language: AppLanguage): List<String>? {
       val isFranceTnt =
         channel.id.startsWith("fr_") ||
-          channel.category.equals(CATEGORY_FRANCE_TNT, ignoreCase = true)
+          channel.category.equals(CATEGORY_FRANCE_TNT, ignoreCase = true) ||
+          channel.category.equals(CATEGORY_VAVOO, ignoreCase = true)
       if (isFranceTnt) {
         return when (channel.id) {
           "fr_arte" ->
@@ -2806,15 +3131,19 @@ class PlaylistRepository(private val context: Context) {
               AppLanguage.FRENCH -> listOf("Le Journal des Sports", "Infosport+ En Direct", "L'essentiel du sport", "Débats & Résultats", "Le Grand Journal Sportif")
               AppLanguage.ENGLISH -> listOf("Sports News Flash", "Infosport+ Live", "Top League Updates", "Sports Desk Analysis", "Evening Sports Wrap")
             }
-          "fr_canalplus_sport", "fr_canalplus_foot", "fr_canalplus_sport360" ->
+          "fr_canalplus_sport", "fr_canalplus_foot", "fr_canalplus_sport360",
+          "fr_eurosport1", "fr_eurosport2", "fr_bein_sports1", "fr_bein_sports2", "fr_bein_sports3",
+          "fr_rmc_sport1", "fr_rmc_sport2", "fr_automoto", "fr_equidia" ->
             when (language) {
-              AppLanguage.ARABIC -> listOf("استوديو التحليل الرياضي", "نقل مباشر لأبرز البطولات", "ملخص المباريات والأهداف", "مساء الكرة الأوروبية", "بث كنال+ الرياضي المباشر")
-              AppLanguage.FRENCH -> listOf("Canal Football Club", "Compétitions en Direct", "Jour de Foot & Résumés", "Avant-match & Analyse", "Canal+ Sport Live")
-              AppLanguage.ENGLISH -> listOf("Live Match Coverage", "European Football Studio", "Match Highlights & Analysis", "Champions Coverage", "Canal+ Sport Live")
+              AppLanguage.ARABIC -> listOf("استوديو التحليل الرياضي", "نقل مباشر لأبرز البطولات", "ملخص المباريات والأهداف", "مساء الكرة الأوروبية", "بث رياضي مباشر")
+              AppLanguage.FRENCH -> listOf("Studio Sport En Direct", "Compétitions en Direct", "Jour de Foot & Résumés", "Avant-match & Analyse", "Multisports Live")
+              AppLanguage.ENGLISH -> listOf("Live Match Coverage", "European Football Studio", "Match Highlights & Analysis", "Champions Coverage", "Sports Live")
             }
           "fr_canalplus", "fr_canalplus_cinema", "fr_canalplus_series", "fr_canalplus_family",
           "fr_canalplus_docs", "fr_canalplus_boxoffice", "fr_canalplus_grand_ecran", "fr_ocs",
-          "fr_canalplus_live1", "fr_canalplus_live2" ->
+          "fr_canalplus_live1", "fr_canalplus_live2", "fr_canalplus_live3", "fr_canalplus_live4",
+          "fr_canalplus_live5", "fr_canalplus_live6", "fr_canalplus_live7", "fr_canalplus_live8",
+          "fr_canalplus_live9", "fr_canalplus_live10", "fr_canalplus_live11", "fr_canalplus_live12" ->
             when (language) {
               AppLanguage.ARABIC -> listOf("سينما العرض الأول", "مسلسلات حصرية", "سهرة الفيلم الكبير", "وثائقيات وبرامج خاصة", "بث كنال+ المباشر")
               AppLanguage.FRENCH -> listOf("Cinéma en Exclusivité", "Séries Création Originale", "Le Grand Film du Soir", "Documentaire & Culture", "Canal+ En Direct")

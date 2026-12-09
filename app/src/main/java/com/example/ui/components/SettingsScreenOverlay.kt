@@ -79,7 +79,7 @@ import com.example.R
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppLanguage
 import com.example.i18n.LocalAppStrings
-import com.example.model.CatchupSortOrder
+import com.example.model.AppThemeMode
 import com.example.model.Channel
 import com.example.model.DpadUpDownAction
 import com.example.model.EpgTimeZoneMode
@@ -105,12 +105,15 @@ import com.example.ui.theme.BroadcastSurfaceElevated
 import com.example.ui.theme.BroadcastSurfaceGlass
 import com.example.ui.theme.BroadcastTextPrimary
 import com.example.ui.theme.BroadcastTextSecondary
+import com.example.ui.theme.LocalAppThemeMode
+import com.example.ui.theme.ReceiverBorderBlue
+import com.example.ui.theme.ReceiverPanelBottom
+import com.example.ui.theme.ReceiverPanelTop
 import kotlinx.coroutines.delay
 
 enum class SettingsTab {
   LANGUAGE,
   CHANNELS,
-  CATCHUP,
   PLAYLISTS,
   NETWORK,
   REMOTE,
@@ -147,6 +150,7 @@ fun SettingsScreenOverlay(
   onUpdateOsdTimeout: (Int) -> Unit,
   onUpdateShowPlayerTopIcons: (Boolean) -> Unit = {},
   onUpdateUiFocusSound: (Boolean) -> Unit = {},
+  onSelectThemeMode: (AppThemeMode) -> Unit = {},
   onToggleSaveLogosLocally: (Boolean) -> Unit = {},
   onCacheLogosNow: () -> Unit = {},
   onClearCachedLogos: () -> Unit = {},
@@ -157,22 +161,17 @@ fun SettingsScreenOverlay(
   onRetryInstallPendingApk: () -> Unit,
   onUninstallCurrentApp: () -> Unit = {},
   onOpenUpdateUrl: (String) -> Unit,
-  onOpenAlJazeeraWebViewLogin: () -> Unit = {},
-  onSignInAlJazeera360: (email: String, password: String, manualToken: String) -> Unit = { _, _, _ -> },
-  onSignOutAlJazeera360: () -> Unit = {},
-  onSetCatchupSortOrder: (CatchupSortOrder) -> Unit = {},
-  onClearCatchupCache: () -> Unit = {},
   onClose: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   if (!visible) return
 
   val strings = LocalAppStrings.current
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
   var activeTab by remember(visible, state.settingsInitialTab) {
     mutableStateOf(state.settingsInitialTab)
   }
   val firstTabFocusRequester = remember { FocusRequester() }
-  val catchupTabFocusRequester = remember { FocusRequester() }
   val networkTabFocusRequester = remember { FocusRequester() }
   val diagnosticsTabFocusRequester = remember { FocusRequester() }
 
@@ -181,17 +180,27 @@ fun SettingsScreenOverlay(
     val targetRequester =
       when (state.settingsInitialTab) {
         SettingsTab.NETWORK -> networkTabFocusRequester
-        SettingsTab.CATCHUP -> catchupTabFocusRequester
         else -> firstTabFocusRequester
       }
     runCatching { targetRequester.requestFocus() }
   }
 
+  val panelGlassBrush =
+    if (isReceiverTheme) {
+      Brush.verticalGradient(listOf(ReceiverPanelTop, ReceiverPanelBottom))
+    } else {
+      Brush.verticalGradient(listOf(BroadcastSurfaceGlass, BroadcastSurfaceGlass))
+    }
+  val panelBorderColor = if (isReceiverTheme) ReceiverBorderBlue else BroadcastBorder
+
   BoxWithConstraints(
       modifier =
         Modifier
           .fillMaxSize()
-          .background(BroadcastBackground.copy(alpha = 0.95f))
+          .background(
+            if (isReceiverTheme) Color(0xFF040B1F).copy(alpha = 0.96f)
+            else BroadcastBackground.copy(alpha = 0.95f)
+          )
           .windowInsetsPadding(WindowInsets.safeDrawing)
           .imePadding()
           .testTag("settings_screen"),
@@ -208,8 +217,8 @@ fun SettingsScreenOverlay(
             Modifier
               .fillMaxWidth()
               .clip(RoundedCornerShape(18.dp))
-              .background(BroadcastSurfaceGlass)
-              .border(1.dp, BroadcastBorder, RoundedCornerShape(18.dp))
+              .background(panelGlassBrush)
+              .border(1.dp, panelBorderColor, RoundedCornerShape(18.dp))
               .padding(horizontal = 18.dp, vertical = 12.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -318,14 +327,6 @@ fun SettingsScreenOverlay(
                 modifier = Modifier.widthIn(min = 76.dp).testTag("settings_tab_channels"),
               )
               SettingsTabChip(
-                label = strings.settingsTabCatchup,
-                iconPainter = painterResource(R.drawable.ic_schedule),
-                selected = activeTab == SettingsTab.CATCHUP,
-                focusRequester = catchupTabFocusRequester,
-                onClick = { activeTab = SettingsTab.CATCHUP },
-                modifier = Modifier.widthIn(min = 76.dp).testTag("settings_tab_catchup"),
-              )
-              SettingsTabChip(
                 label = strings.settingsTabPlaylists,
                 iconPainter = painterResource(R.drawable.ic_playlist_play),
                 selected = activeTab == SettingsTab.PLAYLISTS,
@@ -390,6 +391,7 @@ fun SettingsScreenOverlay(
               onUpdateOsdTimeout = onUpdateOsdTimeout,
               onUpdateShowPlayerTopIcons = onUpdateShowPlayerTopIcons,
               onUpdateUiFocusSound = onUpdateUiFocusSound,
+              onSelectThemeMode = onSelectThemeMode,
               onToggleSaveLogosLocally = onToggleSaveLogosLocally,
               onCacheLogosNow = onCacheLogosNow,
               onClearCachedLogos = onClearCachedLogos,
@@ -400,11 +402,6 @@ fun SettingsScreenOverlay(
               onRetryInstallPendingApk = onRetryInstallPendingApk,
               onUninstallCurrentApp = onUninstallCurrentApp,
               onOpenUpdateUrl = onOpenUpdateUrl,
-              onOpenAlJazeeraWebViewLogin = onOpenAlJazeeraWebViewLogin,
-              onSignInAlJazeera360 = onSignInAlJazeera360,
-              onSignOutAlJazeera360 = onSignOutAlJazeera360,
-              onSetCatchupSortOrder = onSetCatchupSortOrder,
-              onClearCatchupCache = onClearCatchupCache,
               modifier = Modifier.weight(1f).fillMaxWidth(),
             )
           }
@@ -421,8 +418,8 @@ fun SettingsScreenOverlay(
                     .weight(0.28f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(BroadcastSurfaceGlass)
-                    .border(1.dp, BroadcastBorder, RoundedCornerShape(20.dp))
+                    .background(panelGlassBrush)
+                    .border(1.dp, panelBorderColor, RoundedCornerShape(20.dp))
                     .padding(12.dp)
                     .verticalScroll(rememberScrollState())
                     .focusGroup(),
@@ -442,14 +439,6 @@ fun SettingsScreenOverlay(
                 selected = activeTab == SettingsTab.CHANNELS,
                 onClick = { activeTab = SettingsTab.CHANNELS },
                 testTag = "settings_tab_channels",
-              )
-              SettingsSidebarItem(
-                label = strings.settingsTabCatchup,
-                iconPainter = painterResource(R.drawable.ic_schedule),
-                selected = activeTab == SettingsTab.CATCHUP,
-                focusRequester = catchupTabFocusRequester,
-                onClick = { activeTab = SettingsTab.CATCHUP },
-                testTag = "settings_tab_catchup",
               )
               SettingsSidebarItem(
                 label = strings.settingsTabPlaylists,
@@ -517,6 +506,7 @@ fun SettingsScreenOverlay(
               onUpdateOsdTimeout = onUpdateOsdTimeout,
               onUpdateShowPlayerTopIcons = onUpdateShowPlayerTopIcons,
               onUpdateUiFocusSound = onUpdateUiFocusSound,
+              onSelectThemeMode = onSelectThemeMode,
               onToggleSaveLogosLocally = onToggleSaveLogosLocally,
               onCacheLogosNow = onCacheLogosNow,
               onClearCachedLogos = onClearCachedLogos,
@@ -527,11 +517,6 @@ fun SettingsScreenOverlay(
               onRetryInstallPendingApk = onRetryInstallPendingApk,
               onUninstallCurrentApp = onUninstallCurrentApp,
               onOpenUpdateUrl = onOpenUpdateUrl,
-              onOpenAlJazeeraWebViewLogin = onOpenAlJazeeraWebViewLogin,
-              onSignInAlJazeera360 = onSignInAlJazeera360,
-              onSignOutAlJazeera360 = onSignOutAlJazeera360,
-              onSetCatchupSortOrder = onSetCatchupSortOrder,
-              onClearCatchupCache = onClearCatchupCache,
               onNavigateDiagnosticsSidebar = { runCatching { diagnosticsTabFocusRequester.requestFocus() } },
               modifier = Modifier.weight(0.72f).fillMaxHeight(),
             )
@@ -582,6 +567,7 @@ private fun SettingsContentContainer(
   onUpdateOsdTimeout: (Int) -> Unit,
   onUpdateShowPlayerTopIcons: (Boolean) -> Unit,
   onUpdateUiFocusSound: (Boolean) -> Unit,
+  onSelectThemeMode: (AppThemeMode) -> Unit,
   onToggleSaveLogosLocally: (Boolean) -> Unit,
   onCacheLogosNow: () -> Unit,
   onClearCachedLogos: () -> Unit,
@@ -592,22 +578,26 @@ private fun SettingsContentContainer(
   onRetryInstallPendingApk: () -> Unit,
   onUninstallCurrentApp: () -> Unit,
   onOpenUpdateUrl: (String) -> Unit,
-  onOpenAlJazeeraWebViewLogin: () -> Unit,
-  onSignInAlJazeera360: (email: String, password: String, manualToken: String) -> Unit,
-  onSignOutAlJazeera360: () -> Unit,
-  onSetCatchupSortOrder: (CatchupSortOrder) -> Unit,
-  onClearCatchupCache: () -> Unit,
   onNavigateDiagnosticsSidebar: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
+  val isReceiverTheme = LocalAppThemeMode.current == AppThemeMode.RECEIVER
+  val contentBrush =
+    if (isReceiverTheme) {
+      Brush.verticalGradient(listOf(ReceiverPanelTop, ReceiverPanelBottom))
+    } else {
+      Brush.verticalGradient(listOf(BroadcastSurfaceGlass, BroadcastSurfaceGlass))
+    }
+  val contentBorder = if (isReceiverTheme) ReceiverBorderBlue else BroadcastBorder
+
   @OptIn(ExperimentalFoundationApi::class)
   CompositionLocalProvider(LocalBringIntoViewSpec provides EdgeOnlyBringIntoViewSpec) {
     Column(
       modifier =
         modifier
           .clip(RoundedCornerShape(20.dp))
-          .background(BroadcastSurfaceGlass)
-          .border(1.dp, BroadcastBorder, RoundedCornerShape(20.dp))
+          .background(contentBrush)
+          .border(1.dp, contentBorder, RoundedCornerShape(20.dp))
           .padding(18.dp)
           .verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -635,17 +625,6 @@ private fun SettingsContentContainer(
             onToggleSaveLogosLocally = onToggleSaveLogosLocally,
             onCacheLogosNow = onCacheLogosNow,
             onClearCachedLogos = onClearCachedLogos,
-          )
-        }
-
-        SettingsTab.CATCHUP -> {
-          CatchupSettingsSection(
-            state = state,
-            onOpenAlJazeeraWebViewLogin = onOpenAlJazeeraWebViewLogin,
-            onSignInAlJazeera360 = onSignInAlJazeera360,
-            onSignOutAlJazeera360 = onSignOutAlJazeera360,
-            onSetCatchupSortOrder = onSetCatchupSortOrder,
-            onClearCatchupCache = onClearCatchupCache,
           )
         }
 
@@ -686,6 +665,7 @@ private fun SettingsContentContainer(
             state = state,
             onUpdateOsdTimeout = onUpdateOsdTimeout,
             onUpdateShowPlayerTopIcons = onUpdateShowPlayerTopIcons,
+            onSelectThemeMode = onSelectThemeMode,
           )
         }
 
@@ -705,204 +685,6 @@ private fun SettingsContentContainer(
       }
     }
   }
-}
-
-@Composable
-private fun CatchupSettingsSection(
-  state: MubasherUiState,
-  onOpenAlJazeeraWebViewLogin: () -> Unit,
-  onSignInAlJazeera360: (email: String, password: String, manualToken: String) -> Unit,
-  onSignOutAlJazeera360: () -> Unit,
-  onSetCatchupSortOrder: (CatchupSortOrder) -> Unit,
-  onClearCatchupCache: () -> Unit,
-) {
-  val strings = LocalAppStrings.current
-  val account = state.alJazeera360AccountState
-  var email by remember(account.email) { mutableStateOf(account.email) }
-  var password by remember { mutableStateOf("") }
-  var manualToken by remember { mutableStateOf("") }
-
-  Text(
-    text = strings.catchupSettingsTitle,
-    style = MaterialTheme.typography.titleLarge,
-    color = BroadcastTextPrimary,
-    fontWeight = FontWeight.Bold,
-  )
-  Text(
-    text = strings.catchupSettingsDesc,
-    style = MaterialTheme.typography.bodyMedium,
-    color = BroadcastTextSecondary,
-  )
-
-  HorizontalDivider(color = BroadcastBorder)
-
-  // 1. Al Jazeera 360 Account & WebView / Cookies Login
-  Text(
-    text = strings.aj360AccountDialogTitle,
-    style = MaterialTheme.typography.titleMedium,
-    color = BroadcastTextPrimary,
-    fontWeight = FontWeight.Bold,
-  )
-
-  Surface(
-    shape = RoundedCornerShape(12.dp),
-    color = if (account.isSignedIn) BroadcastEmerald.copy(alpha = 0.14f) else BroadcastSurfaceElevated,
-    border = BorderStroke(1.dp, if (account.isSignedIn) BroadcastEmerald else BroadcastBorder),
-    modifier = Modifier.fillMaxWidth().testTag("settings_aj360_status_badge"),
-  ) {
-    Text(
-      text =
-        if (account.isSignedIn) strings.aj360AccountConnectedStatus(account.displayName)
-        else strings.aj360AccountSignedOutStatus,
-      style = MaterialTheme.typography.labelMedium,
-      color = if (account.isSignedIn) BroadcastEmerald else BroadcastTextSecondary,
-      fontWeight = FontWeight.SemiBold,
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-    )
-  }
-
-  OutlinedTextField(
-    value = email,
-    onValueChange = { email = it },
-    label = { Text(strings.aj360AccountEmailLabel) },
-    singleLine = true,
-    keyboardOptions =
-      KeyboardOptions(
-        keyboardType = KeyboardType.Email,
-        imeAction = ImeAction.Next,
-      ),
-    colors = textFieldColors(),
-    modifier = Modifier.fillMaxWidth().testTag("settings_aj360_email_input"),
-  )
-
-  OutlinedTextField(
-    value = password,
-    onValueChange = { password = it },
-    label = { Text(strings.aj360AccountPasswordLabel) },
-    singleLine = true,
-    visualTransformation = PasswordVisualTransformation(),
-    keyboardOptions =
-      KeyboardOptions(
-        keyboardType = KeyboardType.Password,
-        imeAction = ImeAction.Next,
-      ),
-    colors = textFieldColors(),
-    modifier = Modifier.fillMaxWidth().testTag("settings_aj360_password_input"),
-  )
-
-  OutlinedTextField(
-    value = manualToken,
-    onValueChange = { manualToken = it },
-    label = { Text(strings.aj360AccountManualSessionLabel) },
-    singleLine = true,
-    colors = textFieldColors(),
-    modifier = Modifier.fillMaxWidth().testTag("settings_aj360_cookies_input"),
-  )
-
-  if (!state.alJazeeraAccountError.isNullOrBlank()) {
-    Text(
-      text = state.alJazeeraAccountError,
-      style = MaterialTheme.typography.labelMedium,
-      color = BroadcastAmber,
-      modifier = Modifier.testTag("settings_aj360_error_text"),
-    )
-  }
-
-  Row(
-    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-  ) {
-    SettingsTvActionButton(
-      label =
-        if (state.isSigningInAlJazeera) strings.aj360AccountSigningIn
-        else strings.aj360AccountSignInButton,
-      onClick = {
-        if (!state.isSigningInAlJazeera) {
-          onSignInAlJazeera360(email, password, manualToken)
-        }
-      },
-      iconVector = Icons.Rounded.CheckCircle,
-      tone = SettingsButtonTone.PRIMARY,
-      enabled = !state.isSigningInAlJazeera,
-      modifier = Modifier.testTag("settings_aj360_signin_button"),
-    )
-
-    SettingsTvActionButton(
-      label = strings.aj360WebViewSignInButton,
-      onClick = onOpenAlJazeeraWebViewLogin,
-      iconVector = Icons.Rounded.Lock,
-      tone = SettingsButtonTone.SECONDARY,
-      modifier = Modifier.testTag("settings_aj360_webview_button"),
-    )
-
-    if (account.isSignedIn) {
-      SettingsTvActionButton(
-        label = strings.aj360AccountSignOutButton,
-        onClick = onSignOutAlJazeera360,
-        iconVector = Icons.Rounded.Delete,
-        tone = SettingsButtonTone.DANGER,
-        modifier = Modifier.testTag("settings_aj360_signout_button"),
-      )
-    }
-  }
-
-  // Cookies Explanation Card
-  Surface(
-    shape = RoundedCornerShape(14.dp),
-    color = BroadcastSurfaceElevated.copy(alpha = 0.85f),
-    border = BorderStroke(1.dp, BroadcastAmber.copy(alpha = 0.45f)),
-    modifier = Modifier.fillMaxWidth().testTag("settings_aj360_cookies_guide"),
-  ) {
-    Column(
-      modifier = Modifier.fillMaxWidth().padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      Text(
-        text = strings.aj360CookiesGuideTitle,
-        style = MaterialTheme.typography.labelLarge,
-        color = BroadcastAmber,
-        fontWeight = FontWeight.Bold,
-      )
-      Text(
-        text = strings.aj360CookiesGuideBody,
-        style = MaterialTheme.typography.bodySmall,
-        color = BroadcastTextSecondary,
-      )
-    }
-  }
-
-  HorizontalDivider(color = BroadcastBorder)
-
-  // 2. Episode Date Ordering & Cache Reset (2M & Al Jazeera)
-  Text(
-    text = strings.catchupSortOrderTitle,
-    style = MaterialTheme.typography.titleMedium,
-    color = BroadcastTextPrimary,
-    fontWeight = FontWeight.Bold,
-  )
-
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SelectableOptionRow(
-      title = strings.catchupSortNewestFirst,
-      selected = state.catchupSortOrder == CatchupSortOrder.NEWEST_FIRST,
-      onClick = { onSetCatchupSortOrder(CatchupSortOrder.NEWEST_FIRST) },
-      testTag = "catchup_sort_newest_first",
-    )
-    SelectableOptionRow(
-      title = strings.catchupSortOldestFirst,
-      selected = state.catchupSortOrder == CatchupSortOrder.OLDEST_FIRST,
-      onClick = { onSetCatchupSortOrder(CatchupSortOrder.OLDEST_FIRST) },
-      testTag = "catchup_sort_oldest_first",
-    )
-  }
-
-  SettingsTvActionButton(
-    label = strings.catchupClearCacheButton,
-    onClick = onClearCatchupCache,
-    iconVector = Icons.Rounded.Refresh,
-    tone = SettingsButtonTone.SECONDARY,
-    modifier = Modifier.testTag("settings_catchup_clear_cache_button"),
-  )
 }
 
 @Composable
@@ -1049,8 +831,8 @@ private fun ChannelOrderSettingsSection(
                 strings.snrtMarocCategory
               categoryKey.equals(CategoryKeys.FRANCE_TNT, ignoreCase = true) ->
                 strings.franceTntCategory
-              categoryKey.equals(CategoryKeys.SPORTS, ignoreCase = true) ->
-                strings.sportsCategory
+              categoryKey.equals(CategoryKeys.VAVOO, ignoreCase = true) ->
+                strings.vavooCategory
               else -> categoryKey
             }
           Surface(
@@ -1915,6 +1697,7 @@ private fun PlayerSettingsSection(
   state: MubasherUiState,
   onUpdateOsdTimeout: (Int) -> Unit,
   onUpdateShowPlayerTopIcons: (Boolean) -> Unit,
+  onSelectThemeMode: (AppThemeMode) -> Unit,
 ) {
   val strings = LocalAppStrings.current
   val prefs = state.remotePreferences
@@ -1930,6 +1713,34 @@ private fun PlayerSettingsSection(
     style = MaterialTheme.typography.bodyMedium,
     color = BroadcastTextSecondary,
   )
+
+  HorizontalDivider(color = BroadcastBorder)
+
+  Text(
+    text = strings.playerThemeTitle,
+    style = MaterialTheme.typography.titleMedium,
+    color = BroadcastTextPrimary,
+    fontWeight = FontWeight.Bold,
+  )
+  Text(
+    text = strings.playerThemeDesc,
+    style = MaterialTheme.typography.bodySmall,
+    color = BroadcastTextSecondary,
+  )
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    SelectableOptionRow(
+      title = strings.themeDefaultLabel,
+      selected = state.themeMode == AppThemeMode.DEFAULT,
+      onClick = { onSelectThemeMode(AppThemeMode.DEFAULT) },
+      testTag = "theme_mode_default",
+    )
+    SelectableOptionRow(
+      title = strings.themeReceiverLabel,
+      selected = state.themeMode == AppThemeMode.RECEIVER,
+      onClick = { onSelectThemeMode(AppThemeMode.RECEIVER) },
+      testTag = "theme_mode_receiver",
+    )
+  }
 
   HorizontalDivider(color = BroadcastBorder)
 

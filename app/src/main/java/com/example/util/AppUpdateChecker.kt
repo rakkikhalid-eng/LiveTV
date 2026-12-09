@@ -130,19 +130,18 @@ class UpdateInstallStatusReceiver : BroadcastReceiver() {
 }
 
 object AppUpdateChecker {
-  const val GITHUB_OWNER_REPO = "rakki.khalid/LiveTV"
-  internal val ALLOWED_OWNER_REPOS =
-    listOf("rakki.khalid/LiveTV", "rakki-khalid/LiveTV", "rakkikhalid/LiveTV")
+  const val GITHUB_OWNER_REPO = "rakkikhalid-eng/LiveTV"
+  internal val ALLOWED_OWNER_REPOS = listOf("rakkikhalid-eng/LiveTV")
   const val GITHUB_RELEASES_API_URL =
-    "https://api.github.com/repos/rakki.khalid/LiveTV/releases/latest"
+    "https://api.github.com/repos/rakkikhalid-eng/LiveTV/releases/latest"
   const val GITHUB_RELEASES_LIST_URL =
-    "https://api.github.com/repos/rakki.khalid/LiveTV/releases?per_page=5"
+    "https://api.github.com/repos/rakkikhalid-eng/LiveTV/releases?per_page=5"
   const val GITHUB_RELEASES_ATOM_URL =
-    "https://github.com/rakki.khalid/LiveTV/releases.atom"
+    "https://github.com/rakkikhalid-eng/LiveTV/releases.atom"
   const val GITHUB_RELEASES_LATEST_WEB_URL =
-    "https://github.com/rakki.khalid/LiveTV/releases/latest"
+    "https://github.com/rakkikhalid-eng/LiveTV/releases/latest"
   const val GITHUB_RELEASES_PAGE_URL =
-    "https://github.com/rakki.khalid/LiveTV/releases"
+    "https://github.com/rakkikhalid-eng/LiveTV/releases"
 
   private val _installOutcomes = MutableSharedFlow<InstallOutcome>(extraBufferCapacity = 8)
   val installOutcomes: SharedFlow<InstallOutcome> = _installOutcomes.asSharedFlow()
