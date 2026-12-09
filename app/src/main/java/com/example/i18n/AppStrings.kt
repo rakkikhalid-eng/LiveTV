@@ -220,6 +220,8 @@ interface AppStrings {
   val updateInstallFailedHint: String
   val franceSourceRedgeTitle: String
   val franceSourceRedgeDesc: String
+  val franceSourceVavooTitle: String
+  val franceSourceVavooDesc: String
   val franceChannelOverrideTitle: String
   val franceChannelOverrideDesc: String
   val channelSourceOff: String
@@ -227,9 +229,11 @@ interface AppStrings {
   val channelSourceParaTv: String
   val channelSourceRedge: String
   val channelSourceOfficial: String
+  val channelSourceVavoo: String
   val tf1GroupLabel: String
   val m6GroupLabel: String
   val franceTvGroupLabel: String
+  val canalPlusGroupLabel: String
   val franceNewsGroupLabel: String
   val franceCultureSportsGroupLabel: String
   val franceSourceUncheckedHint: String
@@ -582,16 +586,20 @@ private object EnglishStrings : AppStrings {
   override val updateInstallFailedHint = "If Android blocks updating over an older signature, uninstall the previous build once and install v1.2+."
   override val franceSourceRedgeTitle = "Redge CDN First → ParaTV → Official"
   override val franceSourceRedgeDesc = "Prioritizes fast Redge CDN feeds (M6, W9, 6ter, ARTE) directly without needing proxy."
-  override val franceChannelOverrideTitle = "Per-Channel Stream Source (All French TNT)"
-  override val franceChannelOverrideDesc = "Pick Off (default/global), Auto, ParaTV, Redge, or Official per channel. Explicit sources never fall back to conflicting tiers."
+  override val franceSourceVavooTitle = "Vavoo First → Primary Links (Direct)"
+  override val franceSourceVavooDesc = "Tries direct Vavoo French streams first (without VPN/proxy), falling back to ParaTV/Redge/Official."
+  override val franceChannelOverrideTitle = "Per-Channel Stream Source (All French TNT & Canal+)"
+  override val franceChannelOverrideDesc = "Pick Off (default/global), Auto, ParaTV, Redge, Official, or Vavoo per channel. Explicit sources never fall back to conflicting tiers."
   override val channelSourceOff = "Off"
   override val channelSourceAuto = "Auto"
   override val channelSourceParaTv = "ParaTV"
   override val channelSourceRedge = "Redge"
   override val channelSourceOfficial = "Official"
+  override val channelSourceVavoo = "Vavoo"
   override val tf1GroupLabel = "TF1 Group"
   override val m6GroupLabel = "M6 Group"
   override val franceTvGroupLabel = "France Télévisions"
+  override val canalPlusGroupLabel = "Canal+ & Cinéma"
   override val franceNewsGroupLabel = "News & Info"
   override val franceCultureSportsGroupLabel = "Culture, Sport & General"
   override val franceSourceUncheckedHint = "Unchecked: global override disabled — uses each channel's own setting or balanced default links. Tap again to uncheck any selected row."
@@ -936,16 +944,20 @@ private object ArabicStrings : AppStrings {
   override val updateInstallFailedHint = "ملاحظة: إذا رفض النظام التثبيت فوق نسخة أقدم بتوقيع مختلف، احذف النسخة القديمة مرة واحدة ثم ثبّت التحديث الجديد لتعمل التحديثات الداخلية بسلاسة."
   override val franceSourceRedgeTitle = "سيرفر Redge أولاً ← ParaTV ← الرسمي"
   override val franceSourceRedgeDesc = "يعطي الأولوية لروابط Redge السريعة (M6 و W9 و 6ter و ARTE) مباشرة بدون الحاجة لبروكسي."
+  override val franceSourceVavooTitle = "Vavoo أولاً ← الروابط الأساسية (مباشر)"
+  override val franceSourceVavooDesc = "يجرّب بث Vavoo المباشر للقنوات الفرنسية أولاً بدون VPN أو بروكسي، مع الرجوع للروابط الأساسية عند الحاجة."
   override val franceChannelOverrideTitle = "تخصيص مصدر البث لكل قناة فرنسية"
-  override val franceChannelOverrideDesc = "اختر Off (الافتراضي المتوازن)، أو Auto، أو ParaTV، أو Redge، أو رسمي لكل قناة. عند تحديد مصدر معين لن تتداخل القناة مع مصدر آخر."
+  override val franceChannelOverrideDesc = "اختر Off (الافتراضي المتوازن)، أو Auto، أو ParaTV، أو Redge، أو رسمي، أو Vavoo لكل قناة. عند تحديد مصدر معين لن تتداخل القناة مع مصدر آخر."
   override val channelSourceOff = "Off"
   override val channelSourceAuto = "Auto"
   override val channelSourceParaTv = "ParaTV"
   override val channelSourceRedge = "Redge"
   override val channelSourceOfficial = "رسمي"
+  override val channelSourceVavoo = "Vavoo"
   override val tf1GroupLabel = "مجموعة TF1"
   override val m6GroupLabel = "مجموعة M6"
   override val franceTvGroupLabel = "مجموعة France Télévisions"
+  override val canalPlusGroupLabel = "باقة Canal+ والسينما"
   override val franceNewsGroupLabel = "قنوات الأخبار الفرنسية"
   override val franceCultureSportsGroupLabel = "ثقافة ورياضة ومنوعات"
   override val franceSourceUncheckedHint = "غير محدد: تم تعطيل التفضيل العام — تعمل كل قناة حسب اختيارها أو بالروابط المتوازنة. اضغط على الخيار المحدد لإلغاء تحديده."
@@ -1290,16 +1302,20 @@ private object FrenchStrings : AppStrings {
   override val updateInstallFailedHint = "Si Android refuse la mise à jour sur une ancienne signature, désinstallez l'ancienne version une fois avant d'installer la v1.2+."
   override val franceSourceRedgeTitle = "CDN Redge d'abord → ParaTV → Officiel"
   override val franceSourceRedgeDesc = "Priorise les flux Redge (M6, W9, 6ter, ARTE) en direct sans proxy."
-  override val franceChannelOverrideTitle = "Source par chaîne (Toutes les chaînes TNT)"
-  override val franceChannelOverrideDesc = "Choisissez Off (équilibré), Auto, ParaTV, Redge ou Officiel par chaîne sans conflit avec d'autres sources."
+  override val franceSourceVavooTitle = "Vavoo d'abord → Sources principales (Direct)"
+  override val franceSourceVavooDesc = "Privilégie les flux directs Vavoo sans VPN ni proxy, avec bascule sur ParaTV/Redge/Officiel."
+  override val franceChannelOverrideTitle = "Source par chaîne (TNT & Canal+)"
+  override val franceChannelOverrideDesc = "Choisissez Off (équilibré), Auto, ParaTV, Redge, Officiel ou Vavoo par chaîne sans conflit avec d'autres sources."
   override val channelSourceOff = "Off"
   override val channelSourceAuto = "Auto"
   override val channelSourceParaTv = "ParaTV"
   override val channelSourceRedge = "Redge"
   override val channelSourceOfficial = "Officiel"
+  override val channelSourceVavoo = "Vavoo"
   override val tf1GroupLabel = "Groupe TF1"
   override val m6GroupLabel = "Groupe M6"
   override val franceTvGroupLabel = "France Télévisions"
+  override val canalPlusGroupLabel = "Canal+ & Cinéma"
   override val franceNewsGroupLabel = "Chaînes d'information"
   override val franceCultureSportsGroupLabel = "Culture, Sport & Général"
   override val franceSourceUncheckedHint = "Décoché : aucune priorité globale forcée — utilise le choix par chaîne ou les liens équilibrés. Appuyez à nouveau pour décocher."

@@ -216,8 +216,8 @@ class ExampleUnitTest {
           channels = listOf(newsCh, staleSnrt, stale2m, slowMedi1),
         )
       )
-    assertEquals(38, mergedOnce.channels.size)
-    assertEquals((1..38).toList(), mergedOnce.channels.map { it.number })
+    assertEquals(56, mergedOnce.channels.size)
+    assertEquals((1..56).toList(), mergedOnce.channels.map { it.number })
     val upgradedAoula = mergedOnce.channels.first { it.id == "snrt_al_aoula" }
     assertTrue(upgradedAoula.streamUrl.contains("easybroadcast.io"))
     assertFalse(upgradedAoula.logoUrl.contains("assets/img/channels"))
@@ -231,7 +231,7 @@ class ExampleUnitTest {
     assertEquals(MoroccanPartnerResolver.CANONICAL_MEDI1TV_PRIMARY, upgradedMedi1.streamUrl)
 
     val mergedTwice = PlaylistRepository.ensureBuiltInSnrtChannels(mergedOnce)
-    assertEquals(38, mergedTwice.channels.size)
+    assertEquals(56, mergedTwice.channels.size)
   }
 
   @Test
@@ -261,7 +261,7 @@ class ExampleUnitTest {
     assertTrue(snrtOnlyState.sidebarChannels.any { it.id == "ma_medi1tv" })
 
     val franceOnlyState = state.copy(selectedCategory = CategoryKeys.FRANCE_TNT)
-    assertEquals(25, franceOnlyState.sidebarChannels.size)
+    assertEquals(43, franceOnlyState.sidebarChannels.size)
     assertFalse(franceOnlyState.sidebarChannels.any { it.id == "fr_kto" })
     assertTrue(
       franceOnlyState.sidebarChannels.all { it.category == PlaylistRepository.CATEGORY_FRANCE_TNT }
@@ -613,8 +613,8 @@ class ExampleUnitTest {
     assertEquals(FranceTntStreamResolver.KEY_BFM_BUSINESS, FranceTntStreamResolver.canonicalKeyFor(bfmBusiness))
     assertTrue(bfmBusiness.logoUrl.contains("Logo_BFM_Business_2020.svg"))
 
-    // Verify all 25 French logos use valid Wikimedia Commons / fr.wikipedia URLs (KTO removed)
-    assertEquals(25, PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS.size)
+    // Verify all 43 French logos use valid Wikimedia Commons / fr.wikipedia URLs (KTO removed)
+    assertEquals(43, PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS.size)
     PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS.forEach { ch ->
       assertTrue("Missing logo for ${ch.id}", ch.logoUrl.startsWith("https://"))
       if (ch.id != "fr_euronews" && ch.id != "fr_france24") {
@@ -738,7 +738,7 @@ class ExampleUnitTest {
     assertEquals(9, marocOrdered.size)
 
     val franceOrdered = reordered.filter { it.category == PlaylistRepository.CATEGORY_FRANCE_TNT }
-    assertEquals(25, franceOrdered.size)
+    assertEquals(43, franceOrdered.size)
   }
 
   @Test
@@ -875,7 +875,7 @@ class ExampleUnitTest {
     val all = PlaylistRepository.INSTANT_FALLBACK_CHANNELS
     val franceState = MubasherUiState(channels = all, selectedCategory = CategoryKeys.FRANCE_TNT)
     val franceFirstGlobalIdx = all.indexOfFirst { it.id == "fr_france24" }
-    val franceLastGlobalIdx = all.indexOfFirst { it.id == "fr_cstar" }
+    val franceLastGlobalIdx = all.indexOfFirst { it.id == "fr_canalplus_sport360" }
 
     // From last channel of France TNT, Next must wrap back to first channel of France TNT (NOT News index 0)
     assertEquals(
@@ -1559,16 +1559,17 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun all25FrenchChannelsCoveredAcross5SettingsGroupsAndRedgeBypassWorks() {
+  fun all44FrenchChannelsCoveredAcross6SettingsGroupsAndRedgeBypassWorks() {
     val groupedKeys =
       FranceTntStreamResolver.FRANCE_TV_GROUP_KEYS +
         FranceTntStreamResolver.TF1_GROUP_KEYS +
         FranceTntStreamResolver.M6_GROUP_KEYS +
+        FranceTntStreamResolver.CANALPLUS_CINEMA_GROUP_KEYS +
         FranceTntStreamResolver.NEWS_INFO_GROUP_KEYS +
         FranceTntStreamResolver.CULTURE_SPORTS_GROUP_KEYS
 
-    assertEquals(26, groupedKeys.size)
-    assertEquals(26, groupedKeys.distinct().size)
+    assertEquals(44, groupedKeys.size)
+    assertEquals(44, groupedKeys.distinct().size)
     val builtInKeys =
       (PlaylistRepository.BUILT_IN_FRANCE_TNT_CHANNELS + PlaylistRepository.BUILT_IN_SPORTS_CHANNELS)
         .mapNotNull { FranceTntStreamResolver.canonicalKeyFor(it) }

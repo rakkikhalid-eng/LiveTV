@@ -85,6 +85,7 @@ enum class FranceTntSourcePriority(
   PARATV_FIRST("paratv_first"),
   REDGE_FIRST("redge_first"),
   OFFICIAL_FIRST("official_first"),
+  VAVOO_FIRST("vavoo_first"),
   OTHER_FIRST("other_first");
 
   companion object {
@@ -100,7 +101,8 @@ enum class ChannelSourceOverride(
   AUTO("auto"),
   PARATV("paratv"),
   REDGE("redge"),
-  OFFICIAL("official");
+  OFFICIAL("official"),
+  VAVOO("vavoo");
 
   companion object {
     fun fromKey(raw: String?): ChannelSourceOverride =
@@ -140,16 +142,29 @@ object NetworkRuntimeConfig {
   @Volatile
   private var activePlaybackIsFranceTnt: Boolean = false
 
+  @Volatile
+  private var activePlaybackIsVavoo: Boolean = false
+
   fun get(): NetworkPreferences = currentPrefs
 
   fun isActivePlaybackFranceTnt(): Boolean = activePlaybackIsFranceTnt
 
+  fun isActivePlaybackVavoo(): Boolean = activePlaybackIsVavoo
+
   fun setActivePlaybackFranceTnt(isFranceTnt: Boolean) {
     activePlaybackIsFranceTnt = isFranceTnt
+    if (!isFranceTnt) {
+      activePlaybackIsVavoo = false
+    }
+  }
+
+  fun setActivePlaybackVavoo(isVavoo: Boolean) {
+    activePlaybackIsVavoo = isVavoo
   }
 
   fun setActivePlaybackChannel(channel: Channel?) {
     activePlaybackIsFranceTnt = isFranceTntChannel(channel)
+    activePlaybackIsVavoo = com.example.player.VavooStreamResolver.isVavooUri(channel?.streamUrl)
   }
 
   fun isFranceTntChannel(channel: Channel?): Boolean {
@@ -229,6 +244,9 @@ object NetworkRuntimeConfig {
       "snrt.ma",
       "telerama.fr",
       "lefigaro.fr",
+      "vavoo.tv",
+      "vavoo.to",
+      "kool.to",
       "doh.dns.sb",
       "cloudflare-dns.com",
       "dns.google",
@@ -462,6 +480,10 @@ object NetworkRuntimeConfig {
       return false
     }
 
+    if (activePlaybackIsVavoo || com.example.player.VavooStreamResolver.isVavooHttpStreamUrl(lower)) {
+      return false
+    }
+
     val hlsWorkerHost = extractHost(prefs.hlsProxyUrl.trim().lowercase(Locale.US))
     if (hlsWorkerHost.isNotEmpty() && targetHost == hlsWorkerHost) {
       return false
@@ -502,6 +524,9 @@ object NetworkRuntimeConfig {
       return false
     }
     if (NON_PROXIED_HOSTS.any { targetHost == it || targetHost.endsWith(".$it") }) {
+      return false
+    }
+    if (activePlaybackIsVavoo || com.example.player.VavooStreamResolver.isVavooHttpStreamUrl(lower)) {
       return false
     }
     if (!prefs.proxyFranceTntOnly) {

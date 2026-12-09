@@ -36,7 +36,15 @@ class CatchupAndSportsTest {
 
     val sportsIds = state.sidebarChannels.map { it.id }
     assertEquals(
-      listOf("sports_bein_news", "snrt_arryadia", "fr_lequipe", "fr_infosport"),
+      listOf(
+        "sports_bein_news",
+        "snrt_arryadia",
+        "fr_lequipe",
+        "fr_infosport",
+        "fr_canalplus_sport",
+        "fr_canalplus_foot",
+        "fr_canalplus_sport360",
+      ),
       sportsIds,
     )
   }

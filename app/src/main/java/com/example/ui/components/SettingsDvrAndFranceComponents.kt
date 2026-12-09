@@ -105,6 +105,7 @@ internal fun FranceTntSourceSettingsBlock(
     val options =
       listOf(
         Triple(FranceTntSourcePriority.AUTO, strings.franceSourceAutoTitle, strings.franceSourceAutoDesc),
+        Triple(FranceTntSourcePriority.VAVOO_FIRST, strings.franceSourceVavooTitle, strings.franceSourceVavooDesc),
         Triple(FranceTntSourcePriority.REDGE_FIRST, strings.franceSourceRedgeTitle, strings.franceSourceRedgeDesc),
         Triple(FranceTntSourcePriority.PARATV_FIRST, strings.franceSourceParaTvTitle, strings.franceSourceParaTvDesc),
         Triple(FranceTntSourcePriority.OFFICIAL_FIRST, strings.franceSourceOfficialTitle, strings.franceSourceOfficialDesc),
@@ -198,6 +199,16 @@ internal fun FranceTntSourceSettingsBlock(
       onSetChannelSourceOverride = onSetChannelSourceOverride,
       tagPrefix = tagPrefix,
       defaultExpanded = true,
+    )
+
+    ChannelGroupOverrideSection(
+      groupId = "canalplus",
+      groupTitle = strings.canalPlusGroupLabel,
+      channelKeys = FranceTntStreamResolver.CANALPLUS_CINEMA_GROUP_KEYS,
+      channelOverrides = channelOverrides,
+      onSetChannelSourceOverride = onSetChannelSourceOverride,
+      tagPrefix = tagPrefix,
+      defaultExpanded = false,
     )
 
     ChannelGroupOverrideSection(
@@ -316,6 +327,7 @@ private fun ChannelGroupOverrideSection(
                   ChannelSourceOverride.PARATV -> strings.channelSourceParaTv
                   ChannelSourceOverride.REDGE -> strings.channelSourceRedge
                   ChannelSourceOverride.OFFICIAL -> strings.channelSourceOfficial
+                  ChannelSourceOverride.VAVOO -> strings.channelSourceVavoo
                 }
               var chipFocused by remember { mutableStateOf(false) }
               Surface(
@@ -369,11 +381,24 @@ private fun franceChannelDisplayLabel(key: String): String =
     FranceTntStreamResolver.KEY_TF1 -> "TF1"
     FranceTntStreamResolver.KEY_TMC -> "TMC"
     FranceTntStreamResolver.KEY_TFX -> "TFX"
+    FranceTntStreamResolver.KEY_TF1_SERIES_FILMS -> "TF1 Séries Films"
     FranceTntStreamResolver.KEY_LCI -> "LCI"
     FranceTntStreamResolver.KEY_M6 -> "M6"
     FranceTntStreamResolver.KEY_W9 -> "W9"
     FranceTntStreamResolver.KEY_6TER -> "6ter"
     FranceTntStreamResolver.KEY_GULLI -> "Gulli"
+    FranceTntStreamResolver.KEY_PARIS_PREMIERE -> "Paris Première"
+    FranceTntStreamResolver.KEY_TEVA -> "Téva"
+    FranceTntStreamResolver.KEY_CANALPLUS -> "Canal+"
+    FranceTntStreamResolver.KEY_CANALPLUS_CINEMA -> "Canal+ Cinéma(s)"
+    FranceTntStreamResolver.KEY_CANALPLUS_SERIES -> "Canal+ Séries"
+    FranceTntStreamResolver.KEY_CANALPLUS_FAMILY -> "Canal+ Family"
+    FranceTntStreamResolver.KEY_CANALPLUS_DOCS -> "Canal+ Docs"
+    FranceTntStreamResolver.KEY_CANALPLUS_BOXOFFICE -> "Canal+ Box Office"
+    FranceTntStreamResolver.KEY_CANALPLUS_GRAND_ECRAN -> "Canal+ Grand Écran"
+    FranceTntStreamResolver.KEY_OCS -> "OCS"
+    FranceTntStreamResolver.KEY_CANALPLUS_LIVE1 -> "Canal+ Live 1"
+    FranceTntStreamResolver.KEY_CANALPLUS_LIVE2 -> "Canal+ Live 2"
     FranceTntStreamResolver.KEY_FRANCE24_FR -> "France 24 FR"
     FranceTntStreamResolver.KEY_BFMTV -> "BFMTV"
     FranceTntStreamResolver.KEY_CNEWS -> "CNEWS"
@@ -387,6 +412,11 @@ private fun franceChannelDisplayLabel(key: String): String =
     FranceTntStreamResolver.KEY_RMC_DECOUVERTE -> "RMC Découverte"
     FranceTntStreamResolver.KEY_CSTAR -> "CStar"
     FranceTntStreamResolver.KEY_INFOSPORT -> "Infosport+"
+    FranceTntStreamResolver.KEY_CANALPLUS_SPORT -> "Canal+ Sport"
+    FranceTntStreamResolver.KEY_CANALPLUS_FOOT -> "Canal+ Foot"
+    FranceTntStreamResolver.KEY_CANALPLUS_SPORT360 -> "Canal+ Sport 360"
+    FranceTntStreamResolver.KEY_CHERIE25 -> "Chérie 25"
+    FranceTntStreamResolver.KEY_RTL9 -> "RTL9"
     else -> key.uppercase()
   }
 

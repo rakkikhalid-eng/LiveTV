@@ -54,6 +54,7 @@ class HlsDvrRecorder(
     preferredQualityLabel: String,
     targetEndMillis: Long? = null,
     isAutoDaily: Boolean = false,
+    customHeaders: Map<String, String> = emptyMap(),
     onCompleted: (Result<RecordingItem>) -> Unit,
   ) {
     if (recordingJob?.isActive == true) {
@@ -93,115 +94,127 @@ class HlsDvrRecorder(
 
         try {
           targetFile.parentFile?.mkdirs()
-          val (mediaPlaylistUrl, chosenVariant) =
+          val (mediaPlaylistUrl, chosenVariant, isHlsPlaylist) =
             resolveMediaPlaylistUrl(
               masterOrMediaUrl = cleanStreamUrl,
               preferredHeight = preferredHeight,
               preferredBitrate = preferredBitrate,
+              customHeaders = customHeaders,
             )
           if (chosenVariant != null && chosenVariant.height > 0 && preferredHeight <= 0) {
             actualQualityLabel = "${chosenVariant.height}p"
             _activeRecording.value = _activeRecording.value?.copy(qualityLabel = actualQualityLabel)
           }
 
-          AppLogger.log("DVR recording started -> ${targetFile.name} ($actualQualityLabel) from $mediaPlaylistUrl")
+          AppLogger.log("DVR recording started -> ${targetFile.name} ($actualQualityLabel, hls=$isHlsPlaylist) from $mediaPlaylistUrl")
           output = BufferedOutputStream(FileOutputStream(targetFile, false), 64 * 1024)
 
-          val seenSegments = ArrayDeque<String>()
-          val seenSet = HashSet<String>()
-          var initSegmentWritten = false
+          if (!isHlsPlaylist) {
+            bytesWritten =
+              recordRawContinuousStream(
+                streamUrl = mediaPlaylistUrl,
+                customHeaders = customHeaders,
+                output = output,
+                startMillis = startMillis,
+                targetEndMillis = targetEndMillis,
+              )
+          } else {
+            val seenSegments = ArrayDeque<String>()
+            val seenSet = HashSet<String>()
+            var initSegmentWritten = false
 
-          while (isActive && !stopRequested.get()) {
-            val now = System.currentTimeMillis()
-            if (targetEndMillis != null && now >= targetEndMillis) {
-              AppLogger.log("DVR scheduled end time reached for $programTitle")
-              break
-            }
+            while (isActive && !stopRequested.get()) {
+              val now = System.currentTimeMillis()
+              if (targetEndMillis != null && now >= targetEndMillis) {
+                AppLogger.log("DVR scheduled end time reached for $programTitle")
+                break
+              }
 
-            val playlistText = fetchText(mediaPlaylistUrl)
-            if (playlistText != null) {
-              var mapUrl: String? = null
-              var targetDurationSec = 4L
-              val segmentUrls = mutableListOf<String>()
-              var hasEndList = false
+              val playlistText = fetchText(mediaPlaylistUrl, customHeaders)
+              if (playlistText != null) {
+                var mapUrl: String? = null
+                var targetDurationSec = 4L
+                val segmentUrls = mutableListOf<String>()
+                var hasEndList = false
 
-              playlistText.lineSequence().forEach { rawLine ->
-                val line = rawLine.trim()
-                when {
-                  line.isEmpty() -> Unit
-                  line.startsWith("#EXT-X-TARGETDURATION:", ignoreCase = true) -> {
-                    targetDurationSec =
-                      line.substringAfter(':').trim().toDoubleOrNull()?.toLong()?.coerceIn(2L, 10L) ?: 4L
-                  }
-                  line.startsWith("#EXT-X-MAP:", ignoreCase = true) -> {
-                    val uri = Regex("""URI="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)
-                    if (!uri.isNullOrBlank()) {
-                      mapUrl = resolveRelativeUrl(mediaPlaylistUrl, uri)
+                playlistText.lineSequence().forEach { rawLine ->
+                  val line = rawLine.trim()
+                  when {
+                    line.isEmpty() -> Unit
+                    line.startsWith("#EXT-X-TARGETDURATION:", ignoreCase = true) -> {
+                      targetDurationSec =
+                        line.substringAfter(':').trim().toDoubleOrNull()?.toLong()?.coerceIn(2L, 10L) ?: 4L
+                    }
+                    line.startsWith("#EXT-X-MAP:", ignoreCase = true) -> {
+                      val uri = Regex("""URI="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)
+                      if (!uri.isNullOrBlank()) {
+                        mapUrl = resolveRelativeUrl(mediaPlaylistUrl, uri)
+                      }
+                    }
+                    line.startsWith("#EXT-X-ENDLIST", ignoreCase = true) -> {
+                      hasEndList = true
+                    }
+                    line.startsWith("#") -> Unit
+                    else -> {
+                      segmentUrls.add(resolveRelativeUrl(mediaPlaylistUrl, line))
                     }
                   }
-                  line.startsWith("#EXT-X-ENDLIST", ignoreCase = true) -> {
-                    hasEndList = true
-                  }
-                  line.startsWith("#") -> Unit
-                  else -> {
-                    segmentUrls.add(resolveRelativeUrl(mediaPlaylistUrl, line))
-                  }
                 }
-              }
 
-              if (!initSegmentWritten && !mapUrl.isNullOrBlank()) {
-                val initBytes = fetchBytes(mapUrl!!)
-                if (initBytes != null && initBytes.isNotEmpty()) {
-                  output.write(initBytes)
-                  bytesWritten += initBytes.size
-                  initSegmentWritten = true
-                }
-              }
-
-              for (segUrl in segmentUrls) {
-                if (!isActive || stopRequested.get()) break
-                if (targetEndMillis != null && System.currentTimeMillis() >= targetEndMillis) break
-                if (segUrl in seenSet) continue
-
-                val segBytes = fetchBytes(segUrl)
-                if (segBytes != null && segBytes.isNotEmpty()) {
-                  output.write(segBytes)
-                  bytesWritten += segBytes.size
-                  seenSet.add(segUrl)
-                  seenSegments.addLast(segUrl)
-                  while (seenSegments.size > 400) {
-                    seenSet.remove(seenSegments.removeFirst())
+                if (!initSegmentWritten && !mapUrl.isNullOrBlank()) {
+                  val initBytes = fetchBytes(mapUrl!!, customHeaders)
+                  if (initBytes != null && initBytes.isNotEmpty()) {
+                    output.write(initBytes)
+                    bytesWritten += initBytes.size
+                    initSegmentWritten = true
                   }
                 }
+
+                for (segUrl in segmentUrls) {
+                  if (!isActive || stopRequested.get()) break
+                  if (targetEndMillis != null && System.currentTimeMillis() >= targetEndMillis) break
+                  if (segUrl in seenSet) continue
+
+                  val segBytes = fetchBytes(segUrl, customHeaders)
+                  if (segBytes != null && segBytes.isNotEmpty()) {
+                    output.write(segBytes)
+                    bytesWritten += segBytes.size
+                    seenSet.add(segUrl)
+                    seenSegments.addLast(segUrl)
+                    while (seenSegments.size > 400) {
+                      seenSet.remove(seenSegments.removeFirst())
+                    }
+                  }
+                  _activeRecording.value =
+                    _activeRecording.value?.copy(
+                      elapsedSeconds = ((System.currentTimeMillis() - startMillis) / 1000L).coerceAtLeast(0L),
+                      bytesWritten = bytesWritten,
+                    )
+                }
+
+                output.flush()
+                if (hasEndList) break
+
+                val sleepMs = ((targetDurationSec * 1000L) / 2L).coerceIn(1500L, 4000L)
+                var slept = 0L
+                while (slept < sleepMs && isActive && !stopRequested.get()) {
+                  val step = minOf(300L, sleepMs - slept)
+                  delay(step)
+                  slept += step
+                  _activeRecording.value =
+                    _activeRecording.value?.copy(
+                      elapsedSeconds = ((System.currentTimeMillis() - startMillis) / 1000L).coerceAtLeast(0L),
+                      bytesWritten = bytesWritten,
+                    )
+                }
+              } else {
+                delay(1500L)
                 _activeRecording.value =
                   _activeRecording.value?.copy(
                     elapsedSeconds = ((System.currentTimeMillis() - startMillis) / 1000L).coerceAtLeast(0L),
                     bytesWritten = bytesWritten,
                   )
               }
-
-              output.flush()
-              if (hasEndList) break
-
-              val sleepMs = ((targetDurationSec * 1000L) / 2L).coerceIn(1500L, 4000L)
-              var slept = 0L
-              while (slept < sleepMs && isActive && !stopRequested.get()) {
-                val step = minOf(300L, sleepMs - slept)
-                delay(step)
-                slept += step
-                _activeRecording.value =
-                  _activeRecording.value?.copy(
-                    elapsedSeconds = ((System.currentTimeMillis() - startMillis) / 1000L).coerceAtLeast(0L),
-                    bytesWritten = bytesWritten,
-                  )
-              }
-            } else {
-              delay(1500L)
-              _activeRecording.value =
-                _activeRecording.value?.copy(
-                  elapsedSeconds = ((System.currentTimeMillis() - startMillis) / 1000L).coerceAtLeast(0L),
-                  bytesWritten = bytesWritten,
-                )
             }
           }
 
@@ -270,38 +283,139 @@ class HlsDvrRecorder(
     stopRequested.set(true)
   }
 
+  private fun recordRawContinuousStream(
+    streamUrl: String,
+    customHeaders: Map<String, String>,
+    output: BufferedOutputStream,
+    startMillis: Long,
+    targetEndMillis: Long?,
+  ): Long {
+    var totalWritten = 0L
+    val buffer = ByteArray(64 * 1024)
+    val req =
+      applyHeaders(Request.Builder().url(streamUrl), customHeaders)
+        .build()
+    httpClient.newCall(req).execute().use { resp ->
+      if (!resp.isSuccessful) {
+        throw IllegalStateException("HTTP ${resp.code} while recording stream")
+      }
+      val input = resp.body?.byteStream() ?: return 0L
+      var lastUiTick = System.currentTimeMillis()
+      input.use { stream ->
+        while (!stopRequested.get()) {
+          val now = System.currentTimeMillis()
+          if (targetEndMillis != null && now >= targetEndMillis) break
+          val read = stream.read(buffer)
+          if (read < 0) break
+          if (read > 0) {
+            output.write(buffer, 0, read)
+            totalWritten += read
+            if (now - lastUiTick >= 400L) {
+              output.flush()
+              lastUiTick = now
+              _activeRecording.value =
+                _activeRecording.value?.copy(
+                  elapsedSeconds = ((now - startMillis) / 1000L).coerceAtLeast(0L),
+                  bytesWritten = totalWritten,
+                )
+            }
+          }
+        }
+      }
+    }
+    output.flush()
+    return totalWritten
+  }
+
   private fun resolveMediaPlaylistUrl(
     masterOrMediaUrl: String,
     preferredHeight: Int,
     preferredBitrate: Int,
-  ): Pair<String, HlsVariant?> {
-    val body = fetchText(masterOrMediaUrl) ?: return masterOrMediaUrl to null
+    customHeaders: Map<String, String>,
+  ): Triple<String, HlsVariant?, Boolean> {
+    val looksRawTs =
+      !masterOrMediaUrl.contains(".m3u8", ignoreCase = true) &&
+        (masterOrMediaUrl.contains(".ts", ignoreCase = true) ||
+          masterOrMediaUrl.contains("/live2/play", ignoreCase = true))
+    if (looksRawTs) {
+      val contentType = probeContentType(masterOrMediaUrl, customHeaders)
+      if (!contentType.contains("mpegurl", ignoreCase = true)) {
+        return Triple(masterOrMediaUrl, null, false)
+      }
+    }
+
+    val req = applyHeaders(Request.Builder().url(masterOrMediaUrl), customHeaders).build()
+    val probeResult =
+      runCatching {
+        httpClient.newCall(req).execute().use { resp ->
+          if (!resp.isSuccessful) return@runCatching null
+          val ctype = resp.header("Content-Type").orEmpty().lowercase(Locale.US)
+          if (ctype.contains("video/mp2t") || ctype.contains("video/mpeg") || ctype.contains("application/octet-stream")) {
+            return@runCatching "" to false
+          }
+          val source = resp.body?.source() ?: return@runCatching null
+          val chunk = ByteArray(262_144)
+          val stream = source.inputStream()
+          var offset = 0
+          while (offset < chunk.size) {
+            val n = stream.read(chunk, offset, chunk.size - offset)
+            if (n <= 0) break
+            offset += n
+            if (offset >= 16 && !String(chunk, 0, minOf(offset, 64), Charsets.UTF_8).trimStart().startsWith("#EXTM3U")) {
+              return@runCatching "" to false
+            }
+          }
+          val text = String(chunk, 0, offset, Charsets.UTF_8)
+          val isHls = text.trimStart().startsWith("#EXTM3U", ignoreCase = true)
+          text to isHls
+        }
+      }.getOrNull() ?: return Triple(masterOrMediaUrl, null, true)
+
+    val (body, isHls) = probeResult
+    if (!isHls) return Triple(masterOrMediaUrl, null, false)
     val variants = parseMasterVariants(body, masterOrMediaUrl)
-    if (variants.isEmpty()) return masterOrMediaUrl to null
+    if (variants.isEmpty()) return Triple(masterOrMediaUrl, null, true)
     val selected = selectVariant(variants, preferredHeight, preferredBitrate)
-    return (selected?.url ?: masterOrMediaUrl) to selected
+    return Triple(selected?.url ?: masterOrMediaUrl, selected, true)
   }
 
-  private fun fetchText(url: String): String? =
+  private fun probeContentType(url: String, customHeaders: Map<String, String>): String =
     runCatching {
-      val req =
-        Request.Builder()
-          .url(url)
-          .header("User-Agent", AppConstants.STREAM_USER_AGENT)
-          .build()
+      val req = applyHeaders(Request.Builder().url(url).head(), customHeaders).build()
+      httpClient.newCall(req).execute().use { resp ->
+        resp.header("Content-Type").orEmpty()
+      }
+    }.getOrDefault("")
+
+  private fun applyHeaders(
+    builder: Request.Builder,
+    customHeaders: Map<String, String>,
+  ): Request.Builder {
+    var hasUa = false
+    customHeaders.forEach { (k, v) ->
+      if (k.isNotBlank() && v.isNotBlank()) {
+        if (k.equals("User-Agent", ignoreCase = true)) hasUa = true
+        builder.header(k, v)
+      }
+    }
+    if (!hasUa) {
+      builder.header("User-Agent", AppConstants.STREAM_USER_AGENT)
+    }
+    return builder
+  }
+
+  private fun fetchText(url: String, customHeaders: Map<String, String> = emptyMap()): String? =
+    runCatching {
+      val req = applyHeaders(Request.Builder().url(url), customHeaders).build()
       httpClient.newCall(req).execute().use { resp ->
         if (!resp.isSuccessful) return@runCatching null
         resp.body?.string()
       }
     }.getOrNull()
 
-  private fun fetchBytes(url: String): ByteArray? =
+  private fun fetchBytes(url: String, customHeaders: Map<String, String> = emptyMap()): ByteArray? =
     runCatching {
-      val req =
-        Request.Builder()
-          .url(url)
-          .header("User-Agent", AppConstants.STREAM_USER_AGENT)
-          .build()
+      val req = applyHeaders(Request.Builder().url(url), customHeaders).build()
       httpClient.newCall(req).execute().use { resp ->
         if (!resp.isSuccessful) return@runCatching null
         resp.body?.bytes()

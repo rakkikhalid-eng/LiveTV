@@ -21,12 +21,12 @@ import org.robolectric.annotation.Config
 class PlaylistRepositoryTest {
 
   @Test
-  fun `loads all 47 bundled direct channels across categories without removed channels`() = runTest {
+  fun `loads all 65 bundled direct channels across categories without removed channels`() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = PlaylistRepository(context)
     val playlist = repo.loadCachedOrBundledPlaylist()
 
-    assertEquals(47, playlist.channels.size)
+    assertEquals(65, playlist.channels.size)
     assertEquals("https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz", playlist.epgUrl)
     assertEquals("aljazeera_ar", playlist.channels[0].id)
     assertEquals("الجزيرة", playlist.channels[0].nameAr)
@@ -40,10 +40,16 @@ class PlaylistRepositoryTest {
     assertEquals("fr_tf1", playlist.channels[33].id)
     assertEquals("fr_m6", playlist.channels[34].id)
     assertEquals("fr_cstar", playlist.channels[44].id)
-    assertEquals("sports_bein_news", playlist.channels[45].id)
-    assertEquals("Sports", playlist.channels[45].category)
-    assertEquals("fr_infosport", playlist.channels[46].id)
-    assertEquals("Sports", playlist.channels[46].category)
+    assertEquals("vavoo://fr/fr_cstar", playlist.channels[44].backupStreamUrl)
+    assertEquals("vavoo://fr/fr_franceinfo", playlist.channels.first { it.id == "fr_franceinfo" }.backupStreamUrl)
+    assertEquals("fr_canalplus", playlist.channels[45].id)
+    assertEquals("vavoo://fr/fr_canalplus", playlist.channels[45].streamUrl)
+    assertEquals("fr_canalplus_sport360", playlist.channels[62].id)
+    assertEquals("vavoo://fr/fr_canalplus_sport360", playlist.channels[62].streamUrl)
+    assertEquals("sports_bein_news", playlist.channels[63].id)
+    assertEquals("Sports", playlist.channels[63].category)
+    assertEquals("fr_infosport", playlist.channels[64].id)
+    assertEquals("Sports", playlist.channels[64].category)
     assertFalse(
       playlist.channels.any {
         it.id == "fr_lcp" || it.id == "fr_publicsenat" || it.id == "fr_kto"

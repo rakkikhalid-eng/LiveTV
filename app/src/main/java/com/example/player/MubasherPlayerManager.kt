@@ -152,6 +152,8 @@ class MubasherPlayerManager(
   private var isPlayingCatchupMedia: Boolean = false
   private var resolvedPrimaryUrl: String = ""
   private var resolvedBackupUrl: String = ""
+  private var resolvedPrimaryHeaders: Map<String, String> = emptyMap()
+  @Volatile private var currentResolvedFromVavoo: Boolean = false
   private var currentAttemptedUrl: String = ""
   private var activeUrlIndex = 0
   private var tuneGeneration = 0L
@@ -166,6 +168,8 @@ class MubasherPlayerManager(
   private var activeTimeshiftSeekSystemMs: Long = 0L
 
   fun currentResolvedStreamUrl(): String = currentAttemptedUrl.ifBlank { resolvedPrimaryUrl }
+
+  fun currentResolvedCustomHeaders(): Map<String, String> = activeCatchupHeaders.toMap()
 
   fun currentRecordingQualityTarget(): Triple<Int, Int, String> {
     val selected = _videoQualities.value.firstOrNull { it.isSelected && !it.isAutoOption }
@@ -294,7 +298,7 @@ class MubasherPlayerManager(
                   .orEmpty()
                 if (ch != null && activeUrlIndex == 0 && backup.isNotEmpty() && !backup.equals(currentAttemptedUrl, ignoreCase = true)) {
                   activeUrlIndex = 1
-                  startStreamInternal(backup)
+                  playTargetOrResolveVavoo(backup, isBackupSwitch = true)
                 } else {
                   scheduleReconnect("Stream ended")
                 }
@@ -421,6 +425,9 @@ class MubasherPlayerManager(
           val ch = currentChannel
           if (ch != null && FranceTntStreamResolver.needsDynamicResolution(ch)) {
             FranceTntStreamResolver.invalidateRememberedUrl(ch, currentAttemptedUrl)
+            if (currentResolvedFromVavoo) {
+              VavooStreamResolver.invalidateResolvedCache(ch.id)
+            }
           }
           val rawBackup =
             resolvedBackupUrl.ifBlank {
@@ -447,12 +454,12 @@ class MubasherPlayerManager(
               !backup.equals(resolvedPrimaryUrl, ignoreCase = true)
           ) {
             activeUrlIndex = 1
-            AppLogger.log("Switching to backup HLS URL for ${ch.nameEn}")
-            startStreamInternal(backup)
+            AppLogger.log("Switching to backup stream for ${ch.nameEn}")
+            playTargetOrResolveVavoo(backup, isBackupSwitch = true)
             return
           }
 
-          if (httpCode == 403 || httpCode == 451) {
+          if (httpCode == 451 || (httpCode == 403 && !currentResolvedFromVavoo)) {
             AppLogger.log("Geo-restriction / HTTP $httpCode detected for ${ch?.nameEn}; stopping retries")
             reconnectJob?.cancel()
             _status.value =
@@ -492,7 +499,10 @@ class MubasherPlayerManager(
       resolveJob?.cancel()
       reconnectJob?.cancel()
       tuneGeneration += 1L
-      reconnectAttempt = 0
+      activeCatchupHeaders = emptyMap()
+      resolvedPrimaryHeaders = emptyMap()
+      currentResolvedFromVavoo = false
+      com.example.network.NetworkRuntimeConfig.setActivePlaybackVavoo(false)
       pendingTimeshiftEpochMs = null
       pendingTimeshiftDeadlineMs = 0L
       activeTimeshiftTargetEpochMs = null
@@ -520,6 +530,9 @@ class MubasherPlayerManager(
       isPlayingLocalRecording = false
       isPlayingCatchupMedia = false
       activeCatchupHeaders = emptyMap()
+      resolvedPrimaryHeaders = emptyMap()
+      currentResolvedFromVavoo = false
+      com.example.network.NetworkRuntimeConfig.setActivePlaybackVavoo(false)
       pendingTimeshiftEpochMs = initialTimeshiftEpochMs
       if (initialTimeshiftEpochMs != null) {
         val nowMs = System.currentTimeMillis()
@@ -622,18 +635,30 @@ class MubasherPlayerManager(
         _telemetry.value =
           StreamTelemetry(streamUrl = targetUrl, bufferStateLabel = "Resolving France TNT stream...")
         AppLogger.log("Resolving France TNT stream for #${channel.number} ${channel.nameEn}...")
+        val resolveTimeoutMs =
+          if (VavooStreamResolver.isVavooUri(targetUrl) ||
+            VavooStreamResolver.isVavooUri(channel.backupStreamUrl)
+          ) {
+            15_000L
+          } else {
+            10_000L
+          }
         resolveJob =
           scope.launch {
             try {
               val resolved =
-                withTimeoutOrNull(9_000L) {
+                withTimeoutOrNull(resolveTimeoutMs) {
                   FranceTntStreamResolver.resolveStream(channel, okHttpClient, forceRefresh = false)
                 }
               if (tuneGeneration != expectedGen || currentChannel?.id != channel.id) {
                 return@launch
               }
               if (resolved != null) {
+                resolvedPrimaryHeaders = resolved.customHeaders
                 activeCatchupHeaders = resolved.customHeaders
+                val fromVavoo =
+                  VavooStreamResolver.isVavooHttpStreamUrl(resolved.primaryUrl) ||
+                    resolved.customHeaders.containsKey("mediahubmx-signature")
                 resolvedPrimaryUrl = resolved.primaryUrl.ifBlank { targetUrl }
                 resolvedBackupUrl =
                   resolved.fallbackUrl
@@ -648,13 +673,26 @@ class MubasherPlayerManager(
                 ) {
                   onSnrtSourceDiscovered?.invoke(channel.id, resolved.discoveredBaseUrl)
                 }
+                if (VavooStreamResolver.isVavooUri(resolvedPrimaryUrl)) {
+                  playTargetOrResolveVavoo(resolvedPrimaryUrl, isBackupSwitch = false)
+                } else {
+                  AppLogger.log("Tuning to #${channel.number} ${channel.nameEn} -> $resolvedPrimaryUrl")
+                  startStreamInternal(resolvedPrimaryUrl, isVavooStream = fromVavoo)
+                }
+              } else if (VavooStreamResolver.isVavooUri(targetUrl)) {
+                playTargetOrResolveVavoo(targetUrl, isBackupSwitch = false)
+              } else {
+                AppLogger.log("Tuning to #${channel.number} ${channel.nameEn} -> $targetUrl")
+                startStreamInternal(targetUrl)
               }
-              AppLogger.log("Tuning to #${channel.number} ${channel.nameEn} -> $resolvedPrimaryUrl")
-              startStreamInternal(resolvedPrimaryUrl)
             } catch (t: Throwable) {
               if (tuneGeneration == expectedGen && currentChannel?.id == channel.id) {
                 AppLogger.logError("resolveFranceTntStream(${channel.nameEn})", t)
-                startStreamInternal(targetUrl)
+                if (VavooStreamResolver.isVavooUri(targetUrl)) {
+                  scheduleReconnect(t.message ?: "Vavoo stream resolution failed")
+                } else {
+                  startStreamInternal(targetUrl)
+                }
               }
             }
           }
@@ -741,6 +779,8 @@ class MubasherPlayerManager(
       isPlayingLocalRecording = true
       isPlayingCatchupMedia = false
       activeCatchupHeaders = emptyMap()
+      resolvedPrimaryHeaders = emptyMap()
+      currentResolvedFromVavoo = false
       pendingTimeshiftEpochMs = null
       pendingTimeshiftDeadlineMs = 0L
       activeTimeshiftTargetEpochMs = null
@@ -748,6 +788,7 @@ class MubasherPlayerManager(
       currentChannel = null
       tuneGeneration += 1L
       com.example.network.NetworkRuntimeConfig.setActivePlaybackFranceTnt(false)
+      com.example.network.NetworkRuntimeConfig.setActivePlaybackVavoo(false)
 
       val player = getOrCreatePlayer()
       if (player == null) {
@@ -794,6 +835,8 @@ class MubasherPlayerManager(
       isPlayingLocalRecording = false
       isPlayingCatchupMedia = true
       activeCatchupHeaders = customHeaders
+      resolvedPrimaryHeaders = customHeaders
+      currentResolvedFromVavoo = false
       pendingTimeshiftEpochMs = null
       pendingTimeshiftDeadlineMs = 0L
       activeTimeshiftTargetEpochMs = null
@@ -801,6 +844,7 @@ class MubasherPlayerManager(
       currentChannel = null
       tuneGeneration += 1L
       com.example.network.NetworkRuntimeConfig.setActivePlaybackFranceTnt(false)
+      com.example.network.NetworkRuntimeConfig.setActivePlaybackVavoo(false)
 
       resolvedPrimaryUrl = streamUrl.trim()
       resolvedBackupUrl = backupUrl.trim()
@@ -1041,13 +1085,77 @@ class MubasherPlayerManager(
     }
   }
 
-  private fun startStreamInternal(streamUrl: String) {
+  private fun playTargetOrResolveVavoo(
+    targetUrl: String,
+    isBackupSwitch: Boolean,
+  ) {
+    val cleanTarget = targetUrl.trim()
+    if (!VavooStreamResolver.isVavooUri(cleanTarget)) {
+      val isVavooHttp = VavooStreamResolver.isVavooHttpStreamUrl(cleanTarget)
+      activeCatchupHeaders =
+        when {
+          !isBackupSwitch -> resolvedPrimaryHeaders
+          isVavooHttp -> VavooStreamResolver.defaultStreamHeaders(cleanTarget)
+          else -> NewsStreamResolver.customHeadersForResolvedUrl(cleanTarget)
+        }
+      startStreamInternal(cleanTarget, isVavooStream = isVavooHttp || activeCatchupHeaders.containsKey("mediahubmx-signature"))
+      return
+    }
+
+    val expectedGen = tuneGeneration
+    val ch = currentChannel
+    val expectedChannelId = ch?.id
+    resolveJob?.cancel()
+    _status.value = PlaybackStatus.Buffering
+    _telemetry.value =
+      StreamTelemetry(streamUrl = cleanTarget, bufferStateLabel = "Resolving Vavoo stream...")
+    resolveJob =
+      scope.launch {
+        try {
+          val resolved =
+            withTimeoutOrNull(14_000L) {
+              VavooStreamResolver.resolveByUriOrChannel(
+                uriOrKey = cleanTarget,
+                client = okHttpClient,
+                forceRefresh = isBackupSwitch,
+              )
+            }
+          if (tuneGeneration != expectedGen || currentChannel?.id != expectedChannelId) {
+            return@launch
+          }
+          if (resolved != null && resolved.primaryUrl.isNotBlank()) {
+            activeCatchupHeaders = resolved.customHeaders
+            if (!isBackupSwitch) {
+              resolvedPrimaryHeaders = resolved.customHeaders
+              resolvedPrimaryUrl = resolved.primaryUrl
+            }
+            AppLogger.log("Resolved Vavoo stream for ${ch?.nameEn ?: cleanTarget} -> ${resolved.primaryUrl}")
+            startStreamInternal(resolved.primaryUrl, isVavooStream = true)
+          } else {
+            AppLogger.log("Vavoo resolution returned empty for ${ch?.nameEn ?: cleanTarget}")
+            scheduleReconnect("Vavoo stream unavailable")
+          }
+        } catch (t: Throwable) {
+          if (tuneGeneration == expectedGen && currentChannel?.id == expectedChannelId) {
+            AppLogger.logError("playTargetOrResolveVavoo", t)
+            scheduleReconnect(t.message ?: "Vavoo resolution failed")
+          }
+        }
+      }
+  }
+
+  private fun startStreamInternal(
+    streamUrl: String,
+    isVavooStream: Boolean = VavooStreamResolver.isVavooHttpStreamUrl(streamUrl),
+  ) {
     val activePlayer = getOrCreatePlayer()
     if (activePlayer == null) {
       _status.value = PlaybackStatus.Error("ExoPlayer unavailable")
       return
     }
     try {
+      currentResolvedFromVavoo = isVavooStream || VavooStreamResolver.isVavooHttpStreamUrl(streamUrl)
+      com.example.network.NetworkRuntimeConfig.setActivePlaybackVavoo(currentResolvedFromVavoo)
       currentAttemptedUrl = streamUrl
       _status.value = PlaybackStatus.Buffering
       _telemetry.value = StreamTelemetry(streamUrl = streamUrl, bufferStateLabel = "Connecting...")
@@ -1073,7 +1181,7 @@ class MubasherPlayerManager(
       activePlayer.play()
     } catch (t: Throwable) {
       AppLogger.logError("startStreamInternal", t)
-      scheduleReconnect(t.message ?: "Failed to prepare HLS stream")
+      scheduleReconnect(t.message ?: "Failed to prepare stream")
     }
   }
 
@@ -1344,11 +1452,14 @@ class MubasherPlayerManager(
                 }
               } else if (FranceTntStreamResolver.needsDynamicResolution(channel)) {
                 FranceTntStreamResolver.invalidateRememberedUrl(channel, currentAttemptedUrl)
+                VavooStreamResolver.invalidateResolvedCache(channel.id)
                 val refreshed =
-                  withTimeoutOrNull(9_000L) {
+                  withTimeoutOrNull(14_000L) {
                     FranceTntStreamResolver.resolveStream(channel, okHttpClient, forceRefresh = true)
                   }
                 if (refreshed != null) {
+                  resolvedPrimaryHeaders = refreshed.customHeaders
+                  activeCatchupHeaders = refreshed.customHeaders
                   resolvedPrimaryUrl = refreshed.primaryUrl
                   resolvedBackupUrl =
                     refreshed.fallbackUrl
@@ -1381,7 +1492,10 @@ class MubasherPlayerManager(
                 channel.streamUrl.ifBlank { backup }
               }
             if (url.isNotBlank()) {
-              startStreamInternal(url)
+              playTargetOrResolveVavoo(
+                targetUrl = url,
+                isBackupSwitch = url != resolvedPrimaryUrl && url == backup && backup.isNotBlank(),
+              )
             }
           }
         } catch (t: Throwable) {

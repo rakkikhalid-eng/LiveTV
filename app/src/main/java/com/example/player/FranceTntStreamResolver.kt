@@ -62,10 +62,41 @@ object FranceTntStreamResolver {
   const val KEY_RMC_DECOUVERTE = "fr_rmcdecouverte"
   const val KEY_CSTAR = "fr_cstar"
   const val KEY_INFOSPORT = "fr_infosport"
+  const val KEY_CANALPLUS = "fr_canalplus"
+  const val KEY_CANALPLUS_CINEMA = "fr_canalplus_cinema"
+  const val KEY_CANALPLUS_SERIES = "fr_canalplus_series"
+  const val KEY_CANALPLUS_FAMILY = "fr_canalplus_family"
+  const val KEY_CANALPLUS_DOCS = "fr_canalplus_docs"
+  const val KEY_CANALPLUS_BOXOFFICE = "fr_canalplus_boxoffice"
+  const val KEY_CANALPLUS_GRAND_ECRAN = "fr_canalplus_grand_ecran"
+  const val KEY_OCS = "fr_ocs"
+  const val KEY_CANALPLUS_LIVE1 = "fr_canalplus_live1"
+  const val KEY_CANALPLUS_LIVE2 = "fr_canalplus_live2"
+  const val KEY_TF1_SERIES_FILMS = "fr_tf1_series_films"
+  const val KEY_CHERIE25 = "fr_cherie25"
+  const val KEY_RTL9 = "fr_rtl9"
+  const val KEY_PARIS_PREMIERE = "fr_paris_premiere"
+  const val KEY_TEVA = "fr_teva"
+  const val KEY_CANALPLUS_SPORT = "fr_canalplus_sport"
+  const val KEY_CANALPLUS_FOOT = "fr_canalplus_foot"
+  const val KEY_CANALPLUS_SPORT360 = "fr_canalplus_sport360"
 
   val FRANCE_TV_GROUP_KEYS = listOf(KEY_FRANCE2, KEY_FRANCE3, KEY_FRANCE4, KEY_FRANCE5, KEY_FRANCEINFO)
-  val TF1_GROUP_KEYS = listOf(KEY_TF1, KEY_TMC, KEY_TFX, KEY_LCI)
-  val M6_GROUP_KEYS = listOf(KEY_M6, KEY_W9, KEY_6TER, KEY_GULLI)
+  val TF1_GROUP_KEYS = listOf(KEY_TF1, KEY_TMC, KEY_TFX, KEY_TF1_SERIES_FILMS, KEY_LCI)
+  val M6_GROUP_KEYS = listOf(KEY_M6, KEY_W9, KEY_6TER, KEY_GULLI, KEY_PARIS_PREMIERE, KEY_TEVA)
+  val CANALPLUS_CINEMA_GROUP_KEYS =
+    listOf(
+      KEY_CANALPLUS,
+      KEY_CANALPLUS_CINEMA,
+      KEY_CANALPLUS_SERIES,
+      KEY_CANALPLUS_FAMILY,
+      KEY_CANALPLUS_DOCS,
+      KEY_CANALPLUS_BOXOFFICE,
+      KEY_CANALPLUS_GRAND_ECRAN,
+      KEY_OCS,
+      KEY_CANALPLUS_LIVE1,
+      KEY_CANALPLUS_LIVE2,
+    )
   val NEWS_INFO_GROUP_KEYS =
     listOf(KEY_FRANCE24_FR, KEY_BFMTV, KEY_CNEWS, KEY_BFM_BUSINESS, KEY_EURONEWS_FR)
   val CULTURE_SPORTS_GROUP_KEYS =
@@ -75,9 +106,14 @@ object FranceTntStreamResolver {
       KEY_TV5_INFO,
       KEY_LEQUIPE,
       KEY_INFOSPORT,
+      KEY_CANALPLUS_SPORT,
+      KEY_CANALPLUS_FOOT,
+      KEY_CANALPLUS_SPORT360,
       KEY_RMC_STORY,
       KEY_RMC_DECOUVERTE,
       KEY_CSTAR,
+      KEY_CHERIE25,
+      KEY_RTL9,
     )
 
   const val CANONICAL_FRANCE24_FR_PRIMARY =
@@ -545,6 +581,24 @@ object FranceTntStreamResolver {
         referer = "https://www.canalplus.com/",
         isFastStaticCdn = false,
       ),
+      ChannelSpec(KEY_CANALPLUS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_CINEMA, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_CINEMA)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_SERIES, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_SERIES)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_FAMILY, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_FAMILY)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_DOCS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_DOCS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_BOXOFFICE, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_BOXOFFICE)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_GRAND_ECRAN, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_GRAND_ECRAN)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_OCS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_OCS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE1, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE1)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_LIVE2, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_LIVE2)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_TF1_SERIES_FILMS, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_TF1_SERIES_FILMS)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CHERIE25, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CHERIE25)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_RTL9, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_RTL9)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_PARIS_PREMIERE, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_PARIS_PREMIERE)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_TEVA, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_TEVA)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_SPORT, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_SPORT)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_FOOT, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_FOOT)), "https://vavoo.to/", false),
+      ChannelSpec(KEY_CANALPLUS_SPORT360, emptyList(), emptyList(), emptyList(), listOf(VavooStreamResolver.vavooUriFor(KEY_CANALPLUS_SPORT360)), "https://vavoo.to/", false),
     ).associateBy { it.key }
 
   private data class CachedEntry(
@@ -585,12 +639,49 @@ object FranceTntStreamResolver {
     val nameAr = channel.nameAr.trim()
 
     if (id in SPECS) return id
+    VavooStreamResolver.extractKeyFromVavooUri(channel.streamUrl)?.takeIf { it in SPECS }?.let { return it }
 
     return when {
       (epg.startsWith("france24") || id.contains("france24") || nameEn.contains("france 24")) &&
         (id.startsWith("fr_") || epg.contains("french") || url.contains("f24_fr") || nameEn.contains("français") || nameEn.contains("french") || nameAr.contains("فرنسية")) ->
         KEY_FRANCE24_FR
       url.contains("f24_fr") -> KEY_FRANCE24_FR
+      id.contains("canalplus_sport360") || epg.startsWith("canalplussport360") || nameEn.contains("canal+ sport 360") ->
+        KEY_CANALPLUS_SPORT360
+      id.contains("canalplus_sport") || epg.startsWith("canalplussport.") || nameEn == "canal+ sport" ->
+        KEY_CANALPLUS_SPORT
+      id.contains("canalplus_foot") || epg.startsWith("canalplusfoot") || nameEn.contains("canal+ foot") ->
+        KEY_CANALPLUS_FOOT
+      id.contains("canalplus_live1") || epg.startsWith("canalpluslive1") || nameEn == "canal+ live 1" ->
+        KEY_CANALPLUS_LIVE1
+      id.contains("canalplus_live2") || epg.startsWith("canalpluslive2") || nameEn == "canal+ live 2" ->
+        KEY_CANALPLUS_LIVE2
+      id.contains("canalplus_cinema") || epg.startsWith("canalpluscinema") || nameEn.contains("canal+ cinéma") || nameEn.contains("canal+ cinema") ->
+        KEY_CANALPLUS_CINEMA
+      id.contains("canalplus_series") || epg.startsWith("canalplusseries") || nameEn.contains("canal+ séries") || nameEn.contains("canal+ series") ->
+        KEY_CANALPLUS_SERIES
+      id.contains("canalplus_family") || epg.startsWith("canalpluskids") || nameEn.contains("canal+ family") || nameEn.contains("canal+ kids") ->
+        KEY_CANALPLUS_FAMILY
+      id.contains("canalplus_docs") || epg.startsWith("canalplusdocs") || nameEn.contains("canal+ docs") ->
+        KEY_CANALPLUS_DOCS
+      id.contains("canalplus_boxoffice") || epg.startsWith("canalplusboxoffice") || nameEn.contains("canal+ box office") ->
+        KEY_CANALPLUS_BOXOFFICE
+      id.contains("canalplus_grand_ecran") || epg.startsWith("canalplusgrandecran") || nameEn.contains("canal+ grand écran") || nameEn.contains("canal+ grand ecran") ->
+        KEY_CANALPLUS_GRAND_ECRAN
+      id == "fr_canalplus" || epg == "canalplus.fr" || nameEn == "canal+" ->
+        KEY_CANALPLUS
+      id == "fr_ocs" || epg == "ocs.fr" || nameEn == "ocs" ->
+        KEY_OCS
+      id.contains("tf1_series") || epg.startsWith("tf1seriesfilms") || nameEn.contains("tf1 séries films") || nameEn.contains("tf1 series films") ->
+        KEY_TF1_SERIES_FILMS
+      id.contains("cherie25") || epg.startsWith("cherie25") || nameEn.contains("chérie 25") || nameEn.contains("cherie 25") ->
+        KEY_CHERIE25
+      id.contains("rtl9") || epg.startsWith("rtl9") || nameEn == "rtl9" ->
+        KEY_RTL9
+      id.contains("paris_premiere") || epg.startsWith("parispremiere") || nameEn.contains("paris première") || nameEn.contains("paris premiere") ->
+        KEY_PARIS_PREMIERE
+      id == "fr_teva" || epg.startsWith("teva.") || nameEn == "téva" || nameEn == "teva" ->
+        KEY_TEVA
       id.contains("arte") || epg.startsWith("arte.") || url.contains("artelive_fr") || nameEn == "arte" || nameEn.startsWith("arte ") ->
         KEY_ARTE_FR
       id.contains("tv5monde_info") || url.contains("channel(info)") -> KEY_TV5_INFO
@@ -657,7 +748,7 @@ object FranceTntStreamResolver {
   fun syncRememberedUrlsFromStore(persisted: Map<String, String>) {
     rememberedWorkingUrls.clear()
     persisted.forEach { (k, v) ->
-      if (k.isNotBlank() && isDirectHlsUrl(v)) {
+      if (k.isNotBlank() && (isDirectHlsUrl(v) || VavooStreamResolver.isVavooUri(v))) {
         rememberedWorkingUrls[k] = v
       }
     }
@@ -679,12 +770,18 @@ object FranceTntStreamResolver {
     prefs: NetworkPreferences = NetworkRuntimeConfig.get(),
   ) {
     if (!prefs.rememberWorkingFranceStreams) return
-    val clean = url.trim()
-    if (!isAllowedCandidateForKey(key, clean)) return
+    val rawClean = url.trim()
+    val normalized =
+      if (VavooStreamResolver.isVavooHttpStreamUrl(rawClean)) {
+        VavooStreamResolver.vavooUriFor(key)
+      } else {
+        rawClean
+      }
+    if (!isAllowedCandidateForKey(key, normalized)) return
     val sKey = scopedKey(key, prefs)
     val previous = rememberedWorkingUrls[sKey]
-    if (previous != clean) {
-      rememberedWorkingUrls[sKey] = clean
+    if (previous != normalized) {
+      rememberedWorkingUrls[sKey] = normalized
       onRememberedUrlsChanged?.invoke(exportRememberedUrls())
     }
   }
@@ -695,11 +792,14 @@ object FranceTntStreamResolver {
     prefs: NetworkPreferences = NetworkRuntimeConfig.get(),
   ) {
     val key = canonicalKeyFor(channel) ?: return
+    VavooStreamResolver.invalidateResolvedCache(key)
     val sKey = scopedKey(key, prefs)
     resolvedCache.remove(sKey)
     val currentRemembered = rememberedWorkingUrls[sKey]
     if (currentRemembered != null &&
-      (failedUrl.isNullOrBlank() || currentRemembered.equals(failedUrl.trim(), ignoreCase = true))
+      (failedUrl.isNullOrBlank() ||
+        currentRemembered.equals(failedUrl.trim(), ignoreCase = true) ||
+        (VavooStreamResolver.isVavooUri(currentRemembered) && VavooStreamResolver.isVavooHttpStreamUrl(failedUrl)))
     ) {
       rememberedWorkingUrls.remove(sKey)
       onRememberedUrlsChanged?.invoke(exportRememberedUrls())
@@ -709,6 +809,7 @@ object FranceTntStreamResolver {
   fun clearRememberedUrls() {
     rememberedWorkingUrls.clear()
     resolvedCache.clear()
+    VavooStreamResolver.clearAllCache()
     onRememberedUrlsChanged?.invoke(emptyMap())
   }
 
@@ -716,6 +817,7 @@ object FranceTntStreamResolver {
     val key = canonicalKeyFor(channel) ?: return
     resolvedCache.remove("direct:$key")
     resolvedCache.remove("proxy:$key")
+    VavooStreamResolver.invalidateResolvedCache(key)
   }
 
   fun clearAllCache() {
@@ -723,9 +825,11 @@ object FranceTntStreamResolver {
     cachedParaTvM3u = emptyMap()
     cachedOtherM3u = emptyMap()
     cachedFrM3uAtMs = 0L
+    VavooStreamResolver.clearAllCache()
   }
 
   internal fun isPlayableStreamUrl(url: String): Boolean {
+    if (VavooStreamResolver.isVavooUri(url)) return true
     val lower = url.trim().lowercase(Locale.US)
     if (!lower.startsWith("https://") && !lower.startsWith("http://")) return false
     if (isRawIpUrl(lower)) return false
@@ -738,7 +842,8 @@ object FranceTntStreamResolver {
       lower.contains("/hls/") ||
       lower.contains("/shls/") ||
       lower.contains("playlist") ||
-      lower.contains("manifest")
+      lower.contains("manifest") ||
+      VavooStreamResolver.isVavooHttpStreamUrl(lower)
   }
 
   private fun isRawIpUrl(url: String): Boolean {
@@ -757,8 +862,14 @@ object FranceTntStreamResolver {
     return lower.contains(".m3u8")
   }
 
+  internal fun isVavooUrl(url: String): Boolean =
+    VavooStreamResolver.isVavooUri(url) || VavooStreamResolver.isVavooHttpStreamUrl(url)
+
+  private fun isDirectCandidateUrl(url: String): Boolean =
+    isDirectHlsUrl(url) || isVavooUrl(url)
+
   private fun isAllowedCandidateForKey(key: String, url: String): Boolean {
-    if (!isDirectHlsUrl(url)) return false
+    if (!isDirectCandidateUrl(url)) return false
     val lower = url.lowercase(Locale.US)
     if (key == KEY_FRANCE24_FR && (lower.contains("f24_ar") || lower.contains("/2037222/"))) {
       return false
@@ -970,6 +1081,42 @@ object FranceTntStreamResolver {
         KEY_CSTAR
       normId.startsWith("infosport") || normUrl.contains("infosport") || normName.contains("infosport") ->
         KEY_INFOSPORT
+      normId.startsWith("canalplussport360") || normName.contains("canal+ sport 360") ->
+        KEY_CANALPLUS_SPORT360
+      normId.startsWith("canalplussport") || normName == "canal+ sport" ->
+        KEY_CANALPLUS_SPORT
+      normId.startsWith("canalplusfoot") || normName.contains("canal+ foot") ->
+        KEY_CANALPLUS_FOOT
+      normId.startsWith("canalpluscinema") || normName.contains("canal+ cinéma") || normName.contains("canal+ cinema") ->
+        KEY_CANALPLUS_CINEMA
+      normId.startsWith("canalplusseries") || normName.contains("canal+ séries") || normName.contains("canal+ series") ->
+        KEY_CANALPLUS_SERIES
+      normId.startsWith("canalpluskids") || normName.contains("canal+ family") || normName.contains("canal+ kids") ->
+        KEY_CANALPLUS_FAMILY
+      normId.startsWith("canalplusdocs") || normName.contains("canal+ docs") ->
+        KEY_CANALPLUS_DOCS
+      normId.startsWith("canalplusboxoffice") || normName.contains("canal+ box office") ->
+        KEY_CANALPLUS_BOXOFFICE
+      normId.startsWith("canalplusgrandecran") || normName.contains("canal+ grand écran") ->
+        KEY_CANALPLUS_GRAND_ECRAN
+      normId.startsWith("canalpluslive1") || normName == "canal+ live 1" ->
+        KEY_CANALPLUS_LIVE1
+      normId.startsWith("canalpluslive2") || normName == "canal+ live 2" ->
+        KEY_CANALPLUS_LIVE2
+      normId.startsWith("canalplus.") || normName == "canal+" ->
+        KEY_CANALPLUS
+      normId.startsWith("ocs.") || normName == "ocs" ->
+        KEY_OCS
+      normId.startsWith("tf1seriesfilms") || normName.contains("tf1 séries films") ->
+        KEY_TF1_SERIES_FILMS
+      normId.startsWith("cherie25") || normName.contains("chérie 25") || normName.contains("cherie 25") ->
+        KEY_CHERIE25
+      normId.startsWith("rtl9") || normName == "rtl9" ->
+        KEY_RTL9
+      normId.startsWith("parispremiere") || normName.contains("paris première") ->
+        KEY_PARIS_PREMIERE
+      normId.startsWith("teva.") || normName == "téva" || normName == "teva" ->
+        KEY_TEVA
       (normId.startsWith("euronews") && normId.contains("fr")) || normUrl.contains("euronews-fr") || normUrl.contains("fr_stream.m3u8") || normName == "euronews french" || normName == "euronews français" ->
         KEY_EURONEWS_FR
       else -> null
@@ -988,7 +1135,8 @@ object FranceTntStreamResolver {
       ChannelSourceOverride.AUTO -> true
       ChannelSourceOverride.PARATV -> isParaTvUrl(url)
       ChannelSourceOverride.REDGE -> isRedgeUrl(url)
-      ChannelSourceOverride.OFFICIAL -> !isParaTvUrl(url) && !isRedgeUrl(url)
+      ChannelSourceOverride.OFFICIAL -> !isParaTvUrl(url) && !isRedgeUrl(url) && !isVavooUrl(url)
+      ChannelSourceOverride.VAVOO -> isVavooUrl(url)
     }
 
   internal fun isExplicitSingleSourceOverride(
@@ -1000,6 +1148,7 @@ object FranceTntStreamResolver {
       ChannelSourceOverride.REDGE,
       ChannelSourceOverride.PARATV,
       ChannelSourceOverride.OFFICIAL,
+      ChannelSourceOverride.VAVOO,
     )
   }
 
@@ -1020,13 +1169,16 @@ object FranceTntStreamResolver {
     redgeUrls: List<String>,
     officialUrls: List<String>,
     otherUrls: List<String>,
+    vavooUrls: List<String> = emptyList(),
   ): List<String> {
     val raw =
       when (overrideMode) {
         ChannelSourceOverride.REDGE -> redgeUrls + configuredUrls.filter { isRedgeUrl(it) }
         ChannelSourceOverride.PARATV -> paraTvUrls + configuredUrls.filter { isParaTvUrl(it) }
         ChannelSourceOverride.OFFICIAL ->
-          officialUrls + configuredUrls.filter { !isParaTvUrl(it) && !isRedgeUrl(it) }
+          officialUrls + configuredUrls.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) }
+        ChannelSourceOverride.VAVOO ->
+          vavooUrls + configuredUrls.filter { isVavooUrl(it) }
         ChannelSourceOverride.AUTO ->
           orderCandidatesByPriority(
             priority = FranceTntSourcePriority.AUTO,
@@ -1035,6 +1187,7 @@ object FranceTntStreamResolver {
             redgeUrls = redgeUrls,
             officialUrls = officialUrls,
             otherUrls = otherUrls,
+            vavooUrls = vavooUrls,
           )
         ChannelSourceOverride.OFF ->
           orderCandidatesByPriority(
@@ -1044,9 +1197,10 @@ object FranceTntStreamResolver {
             redgeUrls = redgeUrls,
             officialUrls = officialUrls,
             otherUrls = otherUrls,
+            vavooUrls = vavooUrls,
           )
       }
-    return raw.filter { isDirectHlsUrl(it) }.distinct()
+    return raw.filter { isDirectCandidateUrl(it) }.distinct()
   }
 
   internal fun effectivePriorityForChannel(
@@ -1059,6 +1213,7 @@ object FranceTntStreamResolver {
       ChannelSourceOverride.PARATV -> FranceTntSourcePriority.PARATV_FIRST
       ChannelSourceOverride.REDGE -> FranceTntSourcePriority.REDGE_FIRST
       ChannelSourceOverride.OFFICIAL -> FranceTntSourcePriority.OFFICIAL_FIRST
+      ChannelSourceOverride.VAVOO -> FranceTntSourcePriority.VAVOO_FIRST
     }
 
   internal fun orderCandidatesByPriority(
@@ -1075,6 +1230,7 @@ object FranceTntStreamResolver {
       redgeUrls = emptyList(),
       officialUrls = officialUrls,
       otherUrls = otherUrls,
+      vavooUrls = emptyList(),
     )
 
   internal fun orderCandidatesByPriority(
@@ -1084,27 +1240,32 @@ object FranceTntStreamResolver {
     redgeUrls: List<String>,
     officialUrls: List<String>,
     otherUrls: List<String>,
+    vavooUrls: List<String> = emptyList(),
   ): List<String> {
+    val nonVavooConfigured = configuredUrls.filterNot { isVavooUrl(it) }
+    val vavooConfigured = configuredUrls.filter { isVavooUrl(it) }
     val ordered =
       when (priority) {
         FranceTntSourcePriority.NONE ->
-          configuredUrls + redgeUrls + officialUrls + paraTvUrls + otherUrls
+          configuredUrls + redgeUrls + officialUrls + paraTvUrls + otherUrls + vavooUrls
         FranceTntSourcePriority.AUTO ->
           if (redgeUrls.isNotEmpty()) {
-            redgeUrls + paraTvUrls + officialUrls + otherUrls + configuredUrls
+            redgeUrls + paraTvUrls + officialUrls + otherUrls + nonVavooConfigured + vavooUrls + vavooConfigured
           } else {
-            paraTvUrls + officialUrls + otherUrls + configuredUrls
+            paraTvUrls + officialUrls + otherUrls + nonVavooConfigured + vavooUrls + vavooConfigured
           }
         FranceTntSourcePriority.PARATV_FIRST ->
-          paraTvUrls + configuredUrls + redgeUrls + officialUrls + otherUrls
+          paraTvUrls + nonVavooConfigured + redgeUrls + officialUrls + otherUrls + vavooUrls + vavooConfigured
         FranceTntSourcePriority.REDGE_FIRST ->
-          redgeUrls + paraTvUrls + officialUrls + otherUrls + configuredUrls
+          redgeUrls + paraTvUrls + officialUrls + otherUrls + nonVavooConfigured + vavooUrls + vavooConfigured
         FranceTntSourcePriority.OFFICIAL_FIRST ->
-          officialUrls + redgeUrls + paraTvUrls + otherUrls + configuredUrls
+          officialUrls + redgeUrls + paraTvUrls + otherUrls + nonVavooConfigured + vavooUrls + vavooConfigured
+        FranceTntSourcePriority.VAVOO_FIRST ->
+          vavooUrls + vavooConfigured + redgeUrls + paraTvUrls + officialUrls + otherUrls + nonVavooConfigured
         FranceTntSourcePriority.OTHER_FIRST ->
-          otherUrls + redgeUrls + paraTvUrls + officialUrls + configuredUrls
+          otherUrls + redgeUrls + paraTvUrls + officialUrls + nonVavooConfigured + vavooUrls + vavooConfigured
       }
-    return ordered.filter { isDirectHlsUrl(it) }.distinct()
+    return ordered.filter { isDirectCandidateUrl(it) }.distinct()
   }
 
   suspend fun resolveStream(
@@ -1130,6 +1291,7 @@ object FranceTntStreamResolver {
       val referer = spec?.referer ?: "https://www.france24.com/"
       val probeTimeoutMs = if (prefs.hasAnyActiveProxy) 4_000L else 2_600L
 
+      val vavooCandidates = listOf(VavooStreamResolver.vavooUriFor(key))
       val configuredCandidates =
         listOf(configuredPrimary, configuredBackup).filter { isAllowedCandidateForKey(key, it) }
       val staticRedge =
@@ -1137,13 +1299,16 @@ object FranceTntStreamResolver {
       val staticParaTv =
         spec?.staticCandidates?.filter { isParaTvUrl(it) && isAllowedCandidateForKey(key, it) }.orEmpty()
       val staticOfficial =
-        spec?.staticCandidates?.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && isAllowedCandidateForKey(key, it) }.orEmpty()
+        spec?.staticCandidates?.filter {
+          !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) && isAllowedCandidateForKey(key, it)
+        }.orEmpty()
 
       if (!forceRefresh) {
         val cached = resolvedCache[sKey]
         if (cached != null &&
           System.currentTimeMillis() - cached.timestampMs <= RESOLVED_CACHE_TTL_MS &&
-          matchesChannelOverrideTier(cached.result.primaryUrl, channelOverride)
+          matchesChannelOverrideTier(cached.result.primaryUrl, channelOverride) &&
+          !VavooStreamResolver.isVavooUri(cached.result.primaryUrl)
         ) {
           return@withContext cached.result
         }
@@ -1160,13 +1325,28 @@ object FranceTntStreamResolver {
                 redgeUrls = staticRedge,
                 officialUrls = staticOfficial,
                 otherUrls = cachedOtherM3u[key].orEmpty(),
+                vavooUrls = vavooCandidates,
               )
-            val fallback =
-              pool.firstOrNull { !it.equals(remembered, ignoreCase = true) }.orEmpty()
-            val fastRemembered = ResolvedFranceTntStream(remembered, fallback, remembered)
-            resolvedCache[sKey] = CachedEntry(fastRemembered, System.currentTimeMillis())
-            AppLogger.log("Using remembered working stream for $key (${proxyScopeFor(prefs)}) -> $remembered")
-            return@withContext fastRemembered
+            if (VavooStreamResolver.isVavooUri(remembered)) {
+              val vavoo = VavooStreamResolver.resolveChannelStream(key, client, forceRefresh = false)
+              if (vavoo != null) {
+                val fallback =
+                  vavoo.backupUrl.takeIf { it.isNotBlank() && !it.equals(vavoo.primaryUrl, true) }
+                    ?: pool.firstOrNull { !VavooStreamResolver.isVavooUri(it) }.orEmpty()
+                val res = ResolvedFranceTntStream(vavoo.primaryUrl, fallback, vavoo.primaryUrl, vavoo.customHeaders)
+                resolvedCache[sKey] = CachedEntry(res, System.currentTimeMillis())
+                AppLogger.log("Using remembered Vavoo source for $key -> ${vavoo.primaryUrl.substringBefore("?")}")
+                return@withContext res
+              }
+            } else {
+              val fallback =
+                pool.firstOrNull { !it.equals(remembered, ignoreCase = true) }
+                  ?: vavooCandidates.firstOrNull().orEmpty()
+              val fastRemembered = ResolvedFranceTntStream(remembered, fallback, remembered)
+              resolvedCache[sKey] = CachedEntry(fastRemembered, System.currentTimeMillis())
+              AppLogger.log("Using remembered working stream for $key (${proxyScopeFor(prefs)}) -> $remembered")
+              return@withContext fastRemembered
+            }
           }
         }
 
@@ -1177,11 +1357,12 @@ object FranceTntStreamResolver {
             FranceTntSourcePriority.AUTO,
             FranceTntSourcePriority.OFFICIAL_FIRST,
           ) &&
+          !VavooStreamResolver.isVavooUri(configuredPrimary) &&
           isAllowedCandidateForKey(key, configuredPrimary)
         ) {
           val fastFallback =
-            (staticRedge + staticOfficial + staticParaTv)
-              .firstOrNull { !it.equals(configuredPrimary, ignoreCase = true) && isDirectHlsUrl(it) }
+            (staticRedge + staticOfficial + staticParaTv + vavooCandidates)
+              .firstOrNull { !it.equals(configuredPrimary, ignoreCase = true) && isDirectCandidateUrl(it) }
               .orEmpty()
           val fast = ResolvedFranceTntStream(configuredPrimary, fastFallback)
           resolvedCache[sKey] = CachedEntry(fast, System.currentTimeMillis())
@@ -1273,12 +1454,36 @@ object FranceTntStreamResolver {
 
       fun cacheAndRememberWinner(winner: String, pool: List<String>): ResolvedFranceTntStream {
         val fallback =
-          pool.firstOrNull { !it.equals(winner, ignoreCase = true) && isDirectHlsUrl(it) }.orEmpty()
+          pool.firstOrNull { !it.equals(winner, ignoreCase = true) && isDirectCandidateUrl(it) }
+            ?: vavooCandidates.firstOrNull().orEmpty()
         val headers = NewsStreamResolver.customHeadersForResolvedUrl(winner)
         val res = ResolvedFranceTntStream(winner, fallback, winner, headers)
         resolvedCache[sKey] = CachedEntry(res, System.currentTimeMillis())
         rememberWorkingUrl(key, winner, prefs)
         AppLogger.log("Resolved $key [${channelOverride.key}/${priority.key}/${proxyScopeFor(prefs)}] -> $winner")
+        return res
+      }
+
+      suspend fun resolveVavooFallbackOrNull(nonVavooFallbackPool: List<String>): ResolvedFranceTntStream? {
+        val vavoo =
+          VavooStreamResolver.resolveChannelStream(
+            canonicalKey = key,
+            client = client,
+            forceRefresh = forceRefresh,
+          ) ?: return null
+        val fallback =
+          vavoo.backupUrl.takeIf { it.isNotBlank() && !it.equals(vavoo.primaryUrl, true) }
+            ?: nonVavooFallbackPool.firstOrNull { isDirectHlsUrl(it) }.orEmpty()
+        val res =
+          ResolvedFranceTntStream(
+            primaryUrl = vavoo.primaryUrl,
+            fallbackUrl = fallback,
+            discoveredBaseUrl = vavoo.primaryUrl,
+            customHeaders = vavoo.customHeaders,
+          )
+        resolvedCache[sKey] = CachedEntry(res, System.currentTimeMillis())
+        rememberWorkingUrl(key, VavooStreamResolver.vavooUriFor(key), prefs)
+        AppLogger.log("Resolved $key via Vavoo [${channelOverride.key}/${priority.key}] -> ${vavoo.primaryUrl.substringBefore("?")}")
         return res
       }
 
@@ -1307,7 +1512,7 @@ object FranceTntStreamResolver {
           .distinct()
       var otherCandidates =
         otherMap[key].orEmpty()
-          .filter { isAllowedCandidateForKey(key, it) && !isRedgeUrl(it) }
+          .filter { isAllowedCandidateForKey(key, it) && !isRedgeUrl(it) && !isVavooUrl(it) }
           .distinct()
 
       // Strict per-channel single-source overrides: NEVER cross-fallback into conflicting tiers.
@@ -1370,9 +1575,9 @@ object FranceTntStreamResolver {
           val officialDynamic = collectOfficialDynamic(includePages = true)
           val officialCandidates =
             (if (key == KEY_CNEWS) {
-              officialDynamic + staticOfficial + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) }
+              officialDynamic + staticOfficial + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) }
             } else {
-              staticOfficial + officialDynamic + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) }
+              staticOfficial + officialDynamic + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) }
             }).filter { isAllowedCandidateForKey(key, it) }.distinct()
           val officialWinner =
             probeFirstWorkingFast(officialCandidates, probeClient, referer, timeoutMs = probeTimeoutMs)
@@ -1384,6 +1589,14 @@ object FranceTntStreamResolver {
           return@withContext ResolvedFranceTntStream(
             primaryUrl = officialPrimary.ifBlank { configuredPrimary },
             fallbackUrl = officialBackup,
+          )
+        }
+
+        ChannelSourceOverride.VAVOO -> {
+          resolveVavooFallbackOrNull(emptyList())?.let { return@withContext it }
+          return@withContext ResolvedFranceTntStream(
+            primaryUrl = VavooStreamResolver.vavooUriFor(key),
+            fallbackUrl = "",
           )
         }
 
@@ -1404,7 +1617,7 @@ object FranceTntStreamResolver {
               .distinct()
           otherCandidates =
             otherMap[key].orEmpty()
-              .filter { isAllowedCandidateForKey(key, it) && !isRedgeUrl(it) }
+              .filter { isAllowedCandidateForKey(key, it) && !isRedgeUrl(it) && !isVavooUrl(it) }
               .distinct()
         }
       }
@@ -1419,6 +1632,7 @@ object FranceTntStreamResolver {
               redgeUrls = redgeCandidates,
               officialUrls = staticOfficial,
               otherUrls = otherCandidates,
+              vavooUrls = vavooCandidates,
             )
           val wave1Winner =
             probeFirstWorkingFast(wave1Pool, probeClient, referer, timeoutMs = probeTimeoutMs)
@@ -1435,6 +1649,7 @@ object FranceTntStreamResolver {
               redgeUrls = redgeCandidates,
               officialUrls = (staticOfficial + dynamicOfficial).distinct(),
               otherUrls = otherCandidates,
+              vavooUrls = vavooCandidates,
             ).filterNot { it in wave1Pool }
           val wave2Winner =
             probeFirstWorkingFast(wave2Pool, probeClient, referer, timeoutMs = probeTimeoutMs)
@@ -1449,24 +1664,24 @@ object FranceTntStreamResolver {
           if (paraWinner != null) {
             return@withContext cacheAndRememberWinner(
               paraWinner,
-              paraTvCandidates + redgeCandidates + staticOfficial + otherCandidates,
+              paraTvCandidates + redgeCandidates + staticOfficial + otherCandidates + vavooCandidates,
             )
           }
           ensureRemoteM3uLoaded()
           val officialCandidates =
             (collectOfficialDynamic(includePages = true) +
               staticOfficial +
-              configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) })
+              configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) })
               .filter { isAllowedCandidateForKey(key, it) }
               .distinct()
           val secondaryPool =
-            (paraTvCandidates + redgeCandidates + officialCandidates + otherCandidates)
+            (paraTvCandidates + redgeCandidates + officialCandidates + otherCandidates + vavooCandidates)
               .filter { isAllowedCandidateForKey(key, it) }
               .distinct()
           val fallbackWinner =
             probeFirstWorkingFast(secondaryPool, probeClient, referer, timeoutMs = probeTimeoutMs)
           if (fallbackWinner != null) {
-            return@withContext cacheAndRememberWinner(fallbackWinner, secondaryPool + paraTvCandidates)
+            return@withContext cacheAndRememberWinner(fallbackWinner, secondaryPool + paraTvCandidates + vavooCandidates)
           }
         }
 
@@ -1476,24 +1691,24 @@ object FranceTntStreamResolver {
           if (redgeWinner != null) {
             return@withContext cacheAndRememberWinner(
               redgeWinner,
-              redgeCandidates + paraTvCandidates + staticOfficial + otherCandidates,
+              redgeCandidates + paraTvCandidates + staticOfficial + otherCandidates + vavooCandidates,
             )
           }
           ensureRemoteM3uLoaded()
           val officialCandidates =
             (collectOfficialDynamic(includePages = true) +
               staticOfficial +
-              configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) })
+              configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) })
               .filter { isAllowedCandidateForKey(key, it) }
               .distinct()
           val secondaryPool =
-            (paraTvCandidates + officialCandidates + otherCandidates)
+            (paraTvCandidates + officialCandidates + otherCandidates + vavooCandidates)
               .filter { isAllowedCandidateForKey(key, it) }
               .distinct()
           val fallbackWinner =
             probeFirstWorkingFast(secondaryPool, probeClient, referer, timeoutMs = probeTimeoutMs)
           if (fallbackWinner != null) {
-            return@withContext cacheAndRememberWinner(fallbackWinner, secondaryPool + redgeCandidates)
+            return@withContext cacheAndRememberWinner(fallbackWinner, secondaryPool + redgeCandidates + vavooCandidates)
           }
         }
 
@@ -1501,24 +1716,42 @@ object FranceTntStreamResolver {
           val officialDynamic = collectOfficialDynamic(includePages = true)
           val officialCandidates =
             (if (key == KEY_CNEWS) {
-              officialDynamic + staticOfficial + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) }
+              officialDynamic + staticOfficial + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) }
             } else {
-              staticOfficial + officialDynamic + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) }
+              staticOfficial + officialDynamic + configuredCandidates.filter { !isParaTvUrl(it) && !isRedgeUrl(it) && !isVavooUrl(it) }
             }).filter { isAllowedCandidateForKey(key, it) }.distinct()
           val officialWinner =
             probeFirstWorkingFast(officialCandidates, probeClient, referer, timeoutMs = probeTimeoutMs)
           if (officialWinner != null) {
             return@withContext cacheAndRememberWinner(
               officialWinner,
-              officialCandidates + redgeCandidates + paraTvCandidates + otherCandidates,
+              officialCandidates + redgeCandidates + paraTvCandidates + otherCandidates + vavooCandidates,
             )
           }
           ensureRemoteM3uLoaded()
-          val secondaryPool = (redgeCandidates + paraTvCandidates + otherCandidates).distinct()
+          val secondaryPool = (redgeCandidates + paraTvCandidates + otherCandidates + vavooCandidates).distinct()
           val secondaryWinner =
             probeFirstWorkingFast(secondaryPool, probeClient, referer, timeoutMs = probeTimeoutMs)
           if (secondaryWinner != null) {
-            return@withContext cacheAndRememberWinner(secondaryWinner, secondaryPool + officialCandidates)
+            return@withContext cacheAndRememberWinner(secondaryWinner, secondaryPool + officialCandidates + vavooCandidates)
+          }
+        }
+
+        FranceTntSourcePriority.VAVOO_FIRST -> {
+          resolveVavooFallbackOrNull(
+            redgeCandidates + paraTvCandidates + staticOfficial + otherCandidates,
+          )?.let { return@withContext it }
+          ensureRemoteM3uLoaded()
+          val officialCandidates =
+            (collectOfficialDynamic(includePages = true) + staticOfficial).distinct()
+          val fallbackPool =
+            (redgeCandidates + paraTvCandidates + officialCandidates + otherCandidates + configuredCandidates)
+              .filter { isDirectHlsUrl(it) }
+              .distinct()
+          val fallbackWinner =
+            probeFirstWorkingFast(fallbackPool, probeClient, referer, timeoutMs = probeTimeoutMs)
+          if (fallbackWinner != null) {
+            return@withContext cacheAndRememberWinner(fallbackWinner, fallbackPool + vavooCandidates)
           }
         }
 
@@ -1528,16 +1761,16 @@ object FranceTntStreamResolver {
           if (otherWinner != null) {
             return@withContext cacheAndRememberWinner(
               otherWinner,
-              otherCandidates + redgeCandidates + paraTvCandidates + staticOfficial,
+              otherCandidates + redgeCandidates + paraTvCandidates + staticOfficial + vavooCandidates,
             )
           }
           val officialCandidates =
             (collectOfficialDynamic(includePages = true) + staticOfficial).distinct()
-          val secondaryPool = (redgeCandidates + paraTvCandidates + officialCandidates + configuredCandidates).distinct()
+          val secondaryPool = (redgeCandidates + paraTvCandidates + officialCandidates + configuredCandidates + vavooCandidates).distinct()
           val secondaryWinner =
             probeFirstWorkingFast(secondaryPool, probeClient, referer, timeoutMs = probeTimeoutMs)
           if (secondaryWinner != null) {
-            return@withContext cacheAndRememberWinner(secondaryWinner, secondaryPool + otherCandidates)
+            return@withContext cacheAndRememberWinner(secondaryWinner, secondaryPool + otherCandidates + vavooCandidates)
           }
         }
 
@@ -1550,34 +1783,48 @@ object FranceTntStreamResolver {
               redgeUrls = redgeCandidates,
               officialUrls = staticOfficial,
               otherUrls = otherCandidates,
+              vavooUrls = vavooCandidates,
             )
           val wave1Winner =
             probeFirstWorkingFast(fastStaticPool, probeClient, referer, timeoutMs = probeTimeoutMs)
           if (wave1Winner != null) {
             return@withContext cacheAndRememberWinner(wave1Winner, fastStaticPool)
           }
-          val officialDynamic = collectOfficialDynamic(includePages = true)
-          ensureRemoteM3uLoaded()
-          val wave2Pool =
-            orderCandidatesByPriority(
-              priority = FranceTntSourcePriority.AUTO,
-              configuredUrls = configuredCandidates,
-              paraTvUrls = paraTvCandidates,
-              redgeUrls = redgeCandidates,
-              officialUrls = (staticOfficial + officialDynamic).distinct(),
-              otherUrls = otherCandidates,
-            ).filterNot { it in fastStaticPool }
-          if (wave2Pool.isNotEmpty()) {
-            val wave2Winner =
-              probeFirstWorkingFast(wave2Pool, probeClient, referer, timeoutMs = probeTimeoutMs)
-            if (wave2Winner != null) {
-              return@withContext cacheAndRememberWinner(wave2Winner, wave2Pool + fastStaticPool)
+          // If this channel has NO non-Vavoo HTTP sources (e.g. Canal+ / OCS / RTL9) or wave1 failed,
+          // try official/M3U wave2 only when there are non-Vavoo candidates to discover.
+          val hasNonVavooPotential =
+            spec?.pageUrls?.isNotEmpty() == true ||
+              spec?.dailymotionProfiles?.isNotEmpty() == true ||
+              spec?.dailymotionIds?.isNotEmpty() == true ||
+              configuredCandidates.any { isDirectHlsUrl(it) } ||
+              redgeCandidates.isNotEmpty() ||
+              paraTvCandidates.isNotEmpty()
+          if (hasNonVavooPotential) {
+            val officialDynamic = collectOfficialDynamic(includePages = true)
+            ensureRemoteM3uLoaded()
+            val wave2Pool =
+              orderCandidatesByPriority(
+                priority = FranceTntSourcePriority.AUTO,
+                configuredUrls = configuredCandidates,
+                paraTvUrls = paraTvCandidates,
+                redgeUrls = redgeCandidates,
+                officialUrls = (staticOfficial + officialDynamic).distinct(),
+                otherUrls = otherCandidates,
+                vavooUrls = vavooCandidates,
+              ).filterNot { it in fastStaticPool }
+            if (wave2Pool.isNotEmpty()) {
+              val wave2Winner =
+                probeFirstWorkingFast(wave2Pool, probeClient, referer, timeoutMs = probeTimeoutMs)
+              if (wave2Winner != null) {
+                return@withContext cacheAndRememberWinner(wave2Winner, wave2Pool + fastStaticPool)
+              }
             }
           }
         }
       }
 
-      val allStaticOrdered =
+      // Dynamic Vavoo fallback when all primary tiers failed or for Vavoo-backed Canal+/TNT channels
+      val fallbackOrderPool =
         orderCandidatesByPriority(
           priority = priority,
           configuredUrls = configuredCandidates,
@@ -1585,13 +1832,16 @@ object FranceTntStreamResolver {
           redgeUrls = redgeCandidates,
           officialUrls = staticOfficial,
           otherUrls = otherCandidates,
+          vavooUrls = vavooCandidates,
         )
+      resolveVavooFallbackOrNull(fallbackOrderPool)?.let { return@withContext it }
+
       val fallbackBest =
-        allStaticOrdered.firstOrNull { isDirectHlsUrl(it) }
+        fallbackOrderPool.firstOrNull { isDirectCandidateUrl(it) }
           ?: configuredPrimary
       val safeBackup =
-        allStaticOrdered.firstOrNull { isDirectHlsUrl(it) && !it.equals(fallbackBest, ignoreCase = true) }
-          .orEmpty()
+        fallbackOrderPool.firstOrNull { isDirectCandidateUrl(it) && !it.equals(fallbackBest, ignoreCase = true) }
+          ?: vavooCandidates.firstOrNull { !it.equals(fallbackBest, ignoreCase = true) }.orEmpty()
       ResolvedFranceTntStream(fallbackBest, safeBackup)
     }
 

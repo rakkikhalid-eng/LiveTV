@@ -137,18 +137,23 @@ class DvrRecordingService : Service() {
             if (System.currentTimeMillis() >= task.endMillis - 15_000L) break
 
             val forceRefresh = attempt > 1
-            val streamUrl =
+            val (resolvedUrl, resolvedHeaders) =
               when {
-                FranceTntStreamResolver.needsDynamicResolution(task.channel) ->
-                  FranceTntStreamResolver.resolveStream(task.channel, client, forceRefresh = forceRefresh).primaryUrl
+                FranceTntStreamResolver.needsDynamicResolution(task.channel) -> {
+                  val res = FranceTntStreamResolver.resolveStream(task.channel, client, forceRefresh = forceRefresh)
+                  res.primaryUrl to res.customHeaders
+                }
                 MoroccanPartnerResolver.needsDynamicResolution(task.channel) ->
-                  MoroccanPartnerResolver.resolveStream(task.channel, client, forceRefresh = forceRefresh).primaryUrl
+                  MoroccanPartnerResolver.resolveStream(task.channel, client, forceRefresh = forceRefresh).primaryUrl to emptyMap()
                 SnrtStreamResolver.isSnrtOrEasyBroadcast(task.channel) ->
-                  SnrtStreamResolver.resolveStream(task.channel, client, forceRefresh = forceRefresh).primaryUrl
-                NewsStreamResolver.needsDynamicResolution(task.channel) ->
-                  NewsStreamResolver.resolveStream(task.channel, client).primaryUrl
-                else -> task.channel.streamUrl
-              }.ifBlank { task.channel.streamUrl }
+                  SnrtStreamResolver.resolveStream(task.channel, client, forceRefresh = forceRefresh).primaryUrl to emptyMap()
+                NewsStreamResolver.needsDynamicResolution(task.channel) -> {
+                  val res = NewsStreamResolver.resolveStream(task.channel, client)
+                  res.primaryUrl to res.customHeaders
+                }
+                else -> task.channel.streamUrl to emptyMap()
+              }
+            val streamUrl = resolvedUrl.ifBlank { task.channel.streamUrl }
 
             updateNotification(
               buildNotification(
@@ -173,6 +178,7 @@ class DvrRecordingService : Service() {
               preferredQualityLabel = task.preferredLabel,
               targetEndMillis = task.endMillis,
               isAutoDaily = task.isDaily,
+              customHeaders = resolvedHeaders,
               onCompleted = { res -> completed.complete(res) },
             )
             val result = completed.await()

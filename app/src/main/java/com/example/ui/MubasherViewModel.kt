@@ -1819,6 +1819,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
       st.currentChannelEpg?.current?.title
         ?: channel.programTitle.ifBlank { channel.displayName(st.language) }
     val streamUrl = playerManager.currentResolvedStreamUrl().ifBlank { channel.streamUrl }
+    val customHeaders = playerManager.currentResolvedCustomHeaders()
     val quality = playerManager.currentRecordingQualityTarget()
     val targetFile = recordingRepository.createTargetFile(channel, currentTitle, System.currentTimeMillis())
     showSafeToast(strings.recordingStartedToast(currentTitle))
@@ -1835,6 +1836,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
       preferredQualityLabel = quality.third,
       targetEndMillis = null,
       isAutoDaily = false,
+      customHeaders = customHeaders,
       onCompleted = { result ->
         DvrRuntimeCoordinator.activeRecordingId = null
         result
@@ -1862,20 +1864,25 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
     val strings = AppStringsProvider.forLanguage(st.language)
     DvrRuntimeCoordinator.activeRecordingId = "vm_${channel.id}_${System.currentTimeMillis()}"
     viewModelScope.launch(Dispatchers.IO) {
-      val resolvedUrl =
+      val (resolvedRawUrl, resolvedHeaders) =
         when {
           st.currentChannel?.id == channel.id && playerManager.currentResolvedStreamUrl().isNotBlank() ->
-            playerManager.currentResolvedStreamUrl()
-          FranceTntStreamResolver.needsDynamicResolution(channel) ->
-            FranceTntStreamResolver.resolveStream(channel, App.sharedClient(appContext)).primaryUrl
+            playerManager.currentResolvedStreamUrl() to playerManager.currentResolvedCustomHeaders()
+          FranceTntStreamResolver.needsDynamicResolution(channel) -> {
+            val res = FranceTntStreamResolver.resolveStream(channel, App.sharedClient(appContext))
+            res.primaryUrl to res.customHeaders
+          }
           MoroccanPartnerResolver.needsDynamicResolution(channel) ->
-            MoroccanPartnerResolver.resolveStream(channel, App.sharedClient(appContext)).primaryUrl
+            MoroccanPartnerResolver.resolveStream(channel, App.sharedClient(appContext)).primaryUrl to emptyMap()
           SnrtStreamResolver.isSnrtOrEasyBroadcast(channel) ->
-            SnrtStreamResolver.resolveStream(channel, App.sharedClient(appContext)).primaryUrl
-          NewsStreamResolver.needsDynamicResolution(channel) ->
-            NewsStreamResolver.resolveStream(channel, App.sharedClient(appContext)).primaryUrl
-          else -> channel.streamUrl
-        }.ifBlank { channel.streamUrl }
+            SnrtStreamResolver.resolveStream(channel, App.sharedClient(appContext)).primaryUrl to emptyMap()
+          NewsStreamResolver.needsDynamicResolution(channel) -> {
+            val res = NewsStreamResolver.resolveStream(channel, App.sharedClient(appContext))
+            res.primaryUrl to res.customHeaders
+          }
+          else -> channel.streamUrl to emptyMap()
+        }
+      val resolvedUrl = resolvedRawUrl.ifBlank { channel.streamUrl }
 
       val quality = qualityOverride ?: playerManager.currentRecordingQualityTarget()
       val targetFile =
@@ -1893,6 +1900,7 @@ class MubasherViewModel(application: Application) : AndroidViewModel(application
         preferredQualityLabel = quality.third,
         targetEndMillis = targetEndMillis,
         isAutoDaily = isAutoDaily,
+        customHeaders = resolvedHeaders,
         onCompleted = { result ->
           DvrRuntimeCoordinator.activeRecordingId = null
           result
